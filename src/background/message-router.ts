@@ -157,7 +157,7 @@ export function setupMessageRouter() {
     if ((message as any).type === 'ACTIVATE_CURRENT_TAB') {
       try {
         if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || new URL(sender.url || '').origin !== 'https://gemini.google.com' || sender.tab?.id === undefined) return;
-        chrome.tabs.update(sender.tab.id, { active: true }).then(() => sendResponse({ success: true }), () => sendResponse({ success: false }));
+        chrome.tabs.update(sender.tab.id, { active: true }).then(async tab => { if (tab.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true }); sendResponse({ success: true }); }).catch(() => sendResponse({ success: false }));
         return true;
       } catch { return; }
     }
