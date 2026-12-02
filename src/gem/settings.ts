@@ -48,7 +48,7 @@ export class GemSettingsService {
     if (typeof chrome === 'undefined' || !chrome.storage) return DEFAULT_GEM_SETTINGS;
     try {
       const data = await chrome.storage.local.get(GEM_SETTINGS_KEY);
-      return { ...DEFAULT_GEM_SETTINGS, ...(data[GEM_SETTINGS_KEY] || {}) };
+      return { ...DEFAULT_GEM_SETTINGS, ...(data[GEM_SETTINGS_KEY] || {}), gemUrl: 'https://gemini.google.com/app' };
     } catch {
       return DEFAULT_GEM_SETTINGS;
     }
