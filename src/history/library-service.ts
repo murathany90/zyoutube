@@ -1,3 +1,4 @@
+import { SummaryCache } from '../ai/cache';
 import { SavedSummary, HistoryService } from '../settings/history';
 import { CorrectionDB, CorrectedTranscriptRecord } from '../transcript/correction-db';
 import { DictionaryDB, StudyWord } from '../dictionary/dictionary-db';
@@ -245,7 +246,8 @@ export class LibraryService {
     const results = await Promise.allSettled([
       HistoryService.deleteSummaryByVideoId(videoId),
       CorrectionDB.remove(videoId),
-      DictionaryDB.removeStudyWordsByVideo(videoId)
+      DictionaryDB.removeStudyWordsByVideo(videoId),
+      SummaryCache.clear(videoId)
     ]);
     
     const errors = results.filter(r => r.status === 'rejected');
@@ -259,7 +261,8 @@ export class LibraryService {
     const results = await Promise.allSettled([
       HistoryService.clearHistory(),
       CorrectionDB.clear(),
-      DictionaryDB.clearStudyWords()
+      DictionaryDB.clearStudyWords(),
+      SummaryCache.clear()
     ]);
     
     const errors = results.filter(r => r.status === 'rejected');
