@@ -1,3 +1,11 @@
+## v1.2.0 — Gemini Skill geçişi (geliştirme dalı)
+
+- Varsayılan Gemini hedefi: `https://gemini.google.com/app`; eski Gem URL ayarı artık kullanılmaz.
+- Popup'taki Gemini Skill sekmesinde varsayılan ad `sesleyazma`. Açık, yeni sohbet ekranındaki mevcut Skill çipi kullanılır; yoksa @ mention menüsünden seçilmeye çalışılır. Çip doğrulanamazsa transkript gönderilmez. Kullanıcının taslağı ve diğer sohbetleri korunur.
+- Özet ayarları background üzerinden güncellenir. Yerel AI motoru uygulanana kadar seçilemez.
+- GitHub Actions, typecheck, birim testleri, build ve tarayıcı testleri çalıştırır; başarılı build çıktısı Actions artifact olarak sunulur.
+- Canlı Gemini oturumunda test ve CI sonuçları henüz doğrulanmamıştır. Bu sürüm adaydır.
+
 # ZYouTube AI
 
 ZYouTube AI, YouTube video sayfalarına doğrudan yerleşen bir Chrome Manifest V3
