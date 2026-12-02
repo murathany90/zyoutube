@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- Default Skill: @youtube-özet, legacy-name migration.
+- Classic self-contained production content script; no cross-origin module import loader.
+- Foreground Gemini composer, exact normalized multiline prompt validation, guarded insertion retry, precise error feedback.
+- CI verifies classic script parsing and includes Skill composer unit regressions.
+
+
 ## 1.2.0 — development candidate
 
 - Gemini Skill mention selection, chip validation, rich-editor preservation, and default sesleyazma.
