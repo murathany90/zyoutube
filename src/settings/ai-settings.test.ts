@@ -6,6 +6,16 @@ describe('AISettingsService correction compatibility migration', () => {
     vi.unstubAllGlobals();
   });
 
+  it('removes a cleared session API key', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('chrome', { storage: { local: { set: vi.fn().mockResolvedValue(undefined) }, session: { remove, set: vi.fn().mockResolvedValue(undefined) } } });
+    await AISettingsService.saveSettings({
+      defaultEngine: 'openai-compatible', defaultLength: 'short', defaultLanguage: 'tr', playTimestampOnClick: true,
+      providers: { 'openai-compatible': { id: 'openai-compatible', isSessionStorage: true, apiKey: '' } }
+    });
+    expect(remove).toHaveBeenCalledWith('ai_key_session_openai-compatible');
+  });
+
   it('eski aşırı token limitini düşürür ve streaming tercihini korur', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('chrome', {
