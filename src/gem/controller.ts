@@ -182,7 +182,7 @@ export class GemController {
           taskId: request.taskId,
           videoId: request.videoId,
           gemUrl: 'https://gemini.google.com/app',
-          skillName: gemSettings.skillName || 'sesleyazma',
+          skillName: gemSettings.skillName || 'youtube-özet',
           prompt: prompt,
           maxPromptLength: 1000000,
           timeoutMs: gemSettings.responseTimeoutMs || 600000,
@@ -224,8 +224,9 @@ export class GemController {
           };
         }
 
-        // Genel otomasyon başarısızlığı
-        return this.fallback(request.taskId, prompt, gemSettings, tabResult.tabId);
+        // Preserve the content script's precise diagnostic for the UI.
+        const fallback = await this.fallback(request.taskId, prompt, gemSettings, tabResult.tabId);
+        return { ...fallback, fallbackMessage: typeof response?.error === 'string' ? response.error : fallback.fallbackMessage };
       } catch (e) {
         // Content script erişilemedi veya hata verdi
         return this.fallback(request.taskId, prompt, gemSettings, tabResult.tabId);
@@ -266,7 +267,7 @@ export class GemController {
     return {
       success: false,
       fallbackUsed: true,
-      fallbackMessage: 'Gemini otomasyonu tamamlanamadı. Gemini sekmesinde @sesleyazma Skill seçimini ve mesaj alanını kontrol edin.',
+      fallbackMessage: 'Gemini otomasyonu tamamlanamadı. Gemini sekmesinde @youtube-özet Skill seçimini ve mesaj alanını kontrol edin.',
       status: 'user_action_needed',
     };
   }
