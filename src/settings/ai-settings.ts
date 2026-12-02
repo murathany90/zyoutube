@@ -144,6 +144,18 @@ export class AISettingsService {
     }
   }
 
+  private static preferenceQueue: Promise<void> = Promise.resolve();
+
+  static patchSummaryPreference(key: 'defaultEngine' | 'defaultLength' | 'defaultLanguage', value: string): Promise<void> {
+    const update = this.preferenceQueue.then(async () => {
+      const data = await chrome.storage.local.get(this.STORAGE_KEY);
+      const saved = data[this.STORAGE_KEY] || {};
+      await chrome.storage.local.set({ [this.STORAGE_KEY]: { ...saved, [key]: value } });
+    });
+    this.preferenceQueue = update.catch(() => {});
+    return update;
+  }
+
   static async getProviderConfig(providerId: AIProviderId): Promise<AIProviderConfig> {
     const settings = await this.getSettings();
     return settings.providers[providerId] || DEFAULT_SETTINGS.providers[providerId];
