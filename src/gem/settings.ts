@@ -48,7 +48,12 @@ export class GemSettingsService {
     if (typeof chrome === 'undefined' || !chrome.storage) return DEFAULT_GEM_SETTINGS;
     try {
       const data = await chrome.storage.local.get(GEM_SETTINGS_KEY);
-      return { ...DEFAULT_GEM_SETTINGS, ...(data[GEM_SETTINGS_KEY] || {}), gemUrl: 'https://gemini.google.com/app' };
+      const saved = data[GEM_SETTINGS_KEY] || {};
+      const previous = String(saved.skillName || '').trim().replace(/^@/, '').normalize('NFC');
+      const skillName = !previous || previous.toLocaleLowerCase('tr-TR') === 'sesleyazma' ? 'youtube-özet' : previous;
+      const settings = { ...DEFAULT_GEM_SETTINGS, ...saved, gemUrl: 'https://gemini.google.com/app', skillName };
+      if (saved.skillName !== skillName) await chrome.storage.local.set({ [GEM_SETTINGS_KEY]: settings });
+      return settings;
     } catch {
       return DEFAULT_GEM_SETTINGS;
     }
