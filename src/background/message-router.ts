@@ -152,6 +152,13 @@ async function startOffscreenSummary(
 
 export function setupMessageRouter() {
   chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
+    if ((message as any).type === 'ACTIVATE_CURRENT_TAB') {
+      try {
+        if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || new URL(sender.url || '').origin !== 'https://gemini.google.com' || sender.tab?.id === undefined) return;
+        chrome.tabs.update(sender.tab.id, { active: true }).then(() => sendResponse({ success: true }), () => sendResponse({ success: false }));
+        return true;
+      } catch { return; }
+    }
     // 1. PING_BACKGROUND - no tab required, always first
     if (message.type === 'PING_BACKGROUND') {
       sendResponse({
@@ -450,7 +457,7 @@ export function setupMessageRouter() {
       chrome.storage.session.get(null).then(allData => {
         let activeTask = null;
         for (const key of Object.keys(allData)) {
-          if (key.startsWith('api_task_') && allData[key].videoId === videoId) {
+          if (key.startsWith('api_task_') && allData[key].videoId === videoId && allData[key].tabId === sender.tab?.id) {
             activeTask = allData[key];
             break;
           }
