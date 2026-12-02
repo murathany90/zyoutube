@@ -51,6 +51,13 @@ describe('GemTabManager ownership', () => {
     expect(tabsMock.create).not.toHaveBeenCalled();
   });
 
+  it('does not navigate an unrelated user conversation', async () => {
+    tabsMock.query.mockResolvedValue([{ id: 7, url: 'https://gemini.google.com/app/existing-conversation' }]);
+    tabsMock.create.mockResolvedValue({ id: 8 });
+    await expect(GemTabManager.openGemTab('https://gemini.google.com/app', settings)).resolves.toEqual({ tabId: 8, isNew: true });
+    expect(tabsMock.update).not.toHaveBeenCalled();
+  });
+
   it('user-owned existing tab is never closed', async () => {
     await GemTabManager.maybeCloseTab(7, false, settings);
     expect(tabsMock.remove).not.toHaveBeenCalled();
