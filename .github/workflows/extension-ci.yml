@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:unit
@@ -22,7 +23,7 @@ jobs:
       - run: test -f dist/manifest.json
       - uses: actions/upload-artifact@v4
         with:
-          name: ZYouTube-AI-extension
+          name: ZYouTube-AI-v1.2.0-extension
           path: dist/
           if-no-files-found: error
       - run: npx playwright install --with-deps chromium
