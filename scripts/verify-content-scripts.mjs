@@ -4,7 +4,7 @@ import { Script } from 'node:vm';
 import assert from 'node:assert/strict';
 const dist = resolve('dist');
 const manifest = JSON.parse(await readFile(resolve(dist, 'manifest.json'), 'utf8'));
-assert.equal(manifest.version, '1.2.1');
+assert.equal(manifest.version, '1.2.2');
 const scripts = manifest.content_scripts.flatMap(entry => entry.js);
 assert(scripts.some(file => file.includes('zyoutube-content-')));
 for (const file of scripts) {
