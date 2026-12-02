@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+- Accept equivalent rich-text Markdown formatting created by Gemini Quill while retaining full transcript verification.
+- Reuse identical existing drafts; wait for asynchronous editor updates; scope send button to the actual composer and confirm acceptance.
+- Add regression cases for rich lists, bold, existing drafts and disabled send controls.
+- Live signed-in Gemini verification remains outstanding.
+
+
 ## 1.2.1
 
 - Default Skill: @youtube-özet, legacy-name migration.
