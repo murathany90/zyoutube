@@ -41,41 +41,7 @@ function findPromptInput(): HTMLElement | null {
 }
 
 function findSendButton(): HTMLElement | null {
-  // 1. aria-label ile gönder butonu (genişletilmiş)
-  const ariaBtn = document.querySelector(
-    '[aria-label*="Send" i], [aria-label*="Gönder" i], ' +
-    'button[aria-label*="submit" i], button[aria-label*="Send message" i]'
-  ) as HTMLElement;
-  if (ariaBtn) return ariaBtn;
-
-  // 2. data-testid ile (Gemini güncel UI)
-  const testIdBtn = document.querySelector(
-    'button[data-testid="send-button"], button[data-test-id="send-button"], ' +
-    '[data-testid*="send" i]'
-  ) as HTMLElement;
-  if (testIdBtn) return testIdBtn;
-
-  // 3. Form içindeki submit
-  const submitBtn = document.querySelector('button[type="submit"]') as HTMLElement;
-  if (submitBtn) return submitBtn;
-
-  // 4. Mat icon ile gönder butonu (Material Design)
-  const matBtn = document.querySelector('button .send-button-container') as HTMLElement;
-  if (matBtn) return matBtn.closest('button') as HTMLElement || matBtn;
-
-  // 5. SVG send icon içeren buton (Gemini'nin ikonlu butonu)
-  const svgBtns = document.querySelectorAll('button');
-  for (const btn of svgBtns) {
-    const rect = (btn as HTMLElement).getBoundingClientRect();
-    // Gönder butonu genellikle input alanının sağında, küçük boyutlu
-    if (rect.width > 20 && rect.width < 80 && rect.height > 20 && rect.height < 80) {
-      const svg = btn.querySelector('svg');
-      const hasArrowIcon = svg?.querySelector('path[d*="M2"], path[d*="m2"], path[d*="send"]');
-      if (hasArrowIcon) return btn as HTMLElement;
-    }
-  }
-
-  return null;
+  return document.querySelector<HTMLElement>('button[aria-label="Mesaj gönder"], button[aria-label="Send message" i], button[data-test-id="send-button"], button[data-testid="send-button"]');
 }
 
 function getLatestResponseInternal(): string | null {
@@ -562,7 +528,6 @@ function registerGeminiMessageListener() {
 
       // Metin içeriğinin başarılı yazılıp yazılmadığını kontrol et
       const hasContent = (el: HTMLElement): boolean => {
-        const tc = el.textContent?.trim() || '';
         const val = (el as HTMLInputElement).value?.trim?.() || '';
         return (draftText(el).length >= message.prompt.trim().length || val.length >= message.prompt.trim().length) && selectedSkill(el, skillName);
       };
@@ -602,7 +567,7 @@ function registerGeminiMessageListener() {
       if (!selectedSkill(input, skillName)) throw new Error('Skill seçimi kayboldu; mesaj gönderilmedi.');
       // Gönder butonunu bul ve tıkla
       await new Promise(r => setTimeout(r, 300));
-      const sendBtn = document.querySelector<HTMLElement>('button[aria-label="Mesaj gönder"], button[aria-label="Send message" i], button[data-test-id="send-button"]');
+      const sendBtn = findSendButton();
       if (sendBtn) {
         // Disabled kontrolü
         if (sendBtn.hasAttribute('disabled')) {
