@@ -82,8 +82,8 @@ export class GemController {
       const gemSettings = await GemSettingsService.getGemSettings();
 
       // 2. Gem URL kontrolü
-      if (!gemSettings.gemUrl) {
-        this.emitStatus(request.taskId, 'not_configured', 'Gem URL ayarlanmadı.');
+      if (!gemSettings.gemUrl || gemSettings.skillName === '') {
+        this.emitStatus(request.taskId, 'not_configured', 'Gemini Skill adı ayarlanmadı.');
         return { success: false, fallbackUsed: false, status: 'not_configured' };
       }
 
@@ -201,6 +201,7 @@ export class GemController {
         ) {
           this.emitStatus(request.taskId, 'response_received', 'Yanıt alındı.');
           await new Promise(r => setTimeout(r, 1500)); // Son kez sekmenin varlığını doğrulamak ve bekleme payı bırakmak
+          if (controller.signal.aborted) return { success: false, fallbackUsed: false, status: 'automation_failed', fallbackMessage: 'İşlem iptal edildi.' };
           await GemTabManager.maybeCloseTab(tabResult.tabId, tabResult.isNew, gemSettings);
           return {
             success: true,
