@@ -1,3 +1,4 @@
+vi.mock('../ai/cache', () => ({ SummaryCache: { clear: vi.fn().mockResolvedValue(undefined) } }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LibraryService } from './library-service';
 import { HistoryService } from '../settings/history';
