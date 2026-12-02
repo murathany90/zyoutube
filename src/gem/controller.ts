@@ -33,6 +33,7 @@ export interface GemSummaryResult {
 export class GemController {
   private static statusCallbacks: Map<string, (info: GemStatusInfo) => void> = new Map();
   private static abortControllers: Map<string, AbortController> = new Map();
+  private static runningTabTasks = new Map<string, number>();
   private static inFlightSummaries: Map<string, Promise<GemSummaryResult>> = new Map();
 
   static onStatusChange(taskId: string, callback: (info: GemStatusInfo) => void) {
@@ -49,6 +50,8 @@ export class GemController {
     const controller = this.abortControllers.get(taskId);
     if (controller) {
       controller.abort();
+      const tabId = this.runningTabTasks.get(taskId);
+      if (tabId !== undefined) void chrome.tabs.sendMessage(tabId, { type: 'GEM_CANCEL', taskId }).catch(() => {});
       this.abortControllers.delete(taskId);
     }
     this.statusCallbacks.delete(taskId);
@@ -58,6 +61,7 @@ export class GemController {
     const existing = this.inFlightSummaries.get(request.taskId);
     if (existing) return existing;
 
+    if (this.inFlightSummaries.size > 0) return Promise.resolve({ success: false, fallbackUsed: false, status: 'automation_failed', fallbackMessage: 'Başka bir Gemini Skill görevi çalışıyor. Önce tamamlanmasını veya iptal edilmesini bekleyin.' });
     const operation = this.runSummary(request);
     const trackedOperation = operation.finally(() => {
       if (this.inFlightSummaries.get(request.taskId) === trackedOperation) {
@@ -121,7 +125,7 @@ export class GemController {
       // 5. Gem sekmesini bul veya aç
       this.emitStatus(request.taskId, 'tab_found', 'Gemini sekmesi aranıyor...');
       try {
-        tabResult = await GemTabManager.openGemTab(gemSettings.gemUrl, gemSettings);
+        tabResult = await GemTabManager.openGemTab('https://gemini.google.com/app', gemSettings);
       } catch (e) {
         this.emitStatus(request.taskId, 'automation_failed', 'Gemini sekmesi açılamadı.');
         return this.fallback(request.taskId, prompt, gemSettings);
@@ -129,6 +133,7 @@ export class GemController {
 
       if (controller.signal.aborted) throw new Error('AbortError');
 
+      this.runningTabTasks.set(request.taskId, tabResult.tabId);
       // 6. Sekme yüklenmesini bekle
       this.emitStatus(request.taskId, 'gem_page_opened', 'Gem sayfası yükleniyor...');
       const loaded = await GemTabManager.waitForTabLoad(tabResult.tabId, 20000);
@@ -176,14 +181,17 @@ export class GemController {
           type: 'GEM_AUTOMATE',
           taskId: request.taskId,
           videoId: request.videoId,
-          gemUrl: gemSettings.gemUrl,
+          gemUrl: 'https://gemini.google.com/app',
+          skillName: gemSettings.skillName || 'sesleyazma',
           prompt: prompt,
           maxPromptLength: 1000000,
           timeoutMs: gemSettings.responseTimeoutMs || 600000,
         };
 
         this.emitStatus(request.taskId, 'waiting_response', 'Yanıt bekleniyor...');
+        if (controller.signal.aborted) throw new Error('AbortError');
         const response = await chrome.tabs.sendMessage(tabResult.tabId, automationRequest);
+        if (controller.signal.aborted) return { success: false, fallbackUsed: false, status: 'automation_failed', fallbackMessage: 'İşlem iptal edildi.' };
 
         if (
           response?.success === true &&
@@ -228,6 +236,7 @@ export class GemController {
       }
       return this.fallback(request.taskId, '', {} as GemSettings, tabResult?.tabId);
     } finally {
+      this.runningTabTasks.delete(request.taskId);
       this.abortControllers.delete(request.taskId);
       this.statusCallbacks.delete(request.taskId);
     }
@@ -242,7 +251,7 @@ export class GemController {
     gemSettings: GemSettings,
     tabId?: number
   ): Promise<GemSummaryResult> {
-    this.emitStatus(taskId, 'user_action_needed', 'Otomasyon tamamlanamadı. Panoya kopyalandı.');
+    this.emitStatus(taskId, 'user_action_needed', 'Otomasyon tamamlanamadı. Gemini Skill seçimini kontrol edin.');
 
     // Seçilmiş sekmeyi görünür yap; fallback ikinci bir sekme oluşturmamalı.
     if (gemSettings.fallbackToVisibleTab && tabId !== undefined) {
@@ -256,7 +265,7 @@ export class GemController {
     return {
       success: false,
       fallbackUsed: true,
-      fallbackMessage: 'Gemini otomasyonu tamamlanamadı. Hazırlanan transkript panoya kopyalandı. Açılan Gemini Gem sekmesine yapıştırarak devam edebilirsiniz.',
+      fallbackMessage: 'Gemini otomasyonu tamamlanamadı. Gemini sekmesinde @sesleyazma Skill seçimini ve mesaj alanını kontrol edin.',
       status: 'user_action_needed',
     };
   }
