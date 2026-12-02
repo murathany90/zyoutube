@@ -416,9 +416,10 @@ function registerGeminiMessageListener() {
       return true;
     }
   if (message.type === 'GEM_CANCEL' && sender.id === chrome.runtime.id) {
-    if (activeSkillTask?.taskId === message.taskId) {
-      activeSkillTask.cancelled = true;
-      if (activeSkillTask.submitted) {
+    const currentTask = activeSkillTask;
+    if (currentTask && currentTask.taskId === message.taskId) {
+      currentTask.cancelled = true;
+      if (currentTask.submitted) {
         const stop = Array.from(document.querySelectorAll<HTMLElement>('button[aria-label*="Stop" i], button[aria-label*="Durdur" i], button[data-testid*="stop" i]')).find(visible);
         stop?.click();
       }
