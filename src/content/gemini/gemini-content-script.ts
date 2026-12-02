@@ -6,7 +6,7 @@
  */
 
 import { GemAutomationRequest } from '../../gem/types';
-import { selectedSkill, draftText, caretAtEnd, samePrompt, insertPrompt } from './skill-composer';
+import { selectedSkill, draftText, caretAtEnd, samePrompt, insertPrompt, findComposerSendButton } from './skill-composer';
 import {
   evaluateResponseSnapshot,
   type ResponseBaseline
@@ -42,7 +42,8 @@ function findPromptInput(): HTMLElement | null {
 }
 
 function findSendButton(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('button[aria-label="Mesaj gönder"], button[aria-label="Send message" i], button[data-test-id="send-button"], button[data-testid="send-button"]');
+  const input = findPromptInput();
+  return input ? findComposerSendButton(input) : null;
 }
 
 function getLatestResponseInternal(): string | null {
@@ -348,9 +349,9 @@ function visible(el: HTMLElement): boolean {
   return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
 
-async function ensureSkill(input: HTMLElement, name: string): Promise<HTMLElement> {
-  if (draftText(input)) throw new Error('Gemini mesaj alanında mevcut bir taslak var. Taslağı korumak için işlem durduruldu.');
-  if (selectedSkill(input, name)) return input;
+async function ensureSkill(input: HTMLElement, name: string, prompt: string): Promise<HTMLElement> {
+  if (selectedSkill(input, name) && (!draftText(input) || samePrompt(draftText(input), prompt))) return input;
+  if (draftText(input)) throw new Error('Gemini mesaj alanında farklı veya eksik bir taslak var. Taslağı kontrol edip temizleyin; mevcut metne dokunulmadı.');
   await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
   await new Promise(r => setTimeout(r, 300));
   if (input.querySelector('[data-at-mention-chip="true"]')) throw new Error('Farklı bir Skill seçili. Lütfen @' + name + ' seçin.');
@@ -392,7 +393,7 @@ if (!window.__ZYOUTUBE_GEMINI_AUTOMATION_LOADED__) {
 function registerGeminiMessageListener() {
   chrome.runtime.onMessage.addListener((message: GemAutomationRequest | any, sender, sendResponse) => {
     if (message.type === 'GEM_AUTOMATION_PING') {
-      sendResponse({ success: true, version: 3 });
+      sendResponse({ success: true, version: 4 });
       return true;
     }
   if (message.type === 'GEM_CANCEL' && sender.id === chrome.runtime.id) {
@@ -450,7 +451,7 @@ function registerGeminiMessageListener() {
 
       if (isStreamingActive()) throw new Error('Gemini yanıt üretiyor; mevcut sohbet korunuyor.');
       const skillName = String(message.skillName || 'youtube-özet').replace(/^@/, '').normalize('NFC');
-      input = await ensureSkill(input, skillName);
+      input = await ensureSkill(input, skillName, message.prompt);
       if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
       const baseline = captureResponseState();
       // Foreground activation BEFORE insertion, even for an already-selected chip.
@@ -462,7 +463,8 @@ function registerGeminiMessageListener() {
       const inserted = await insertPrompt(input, message.prompt, skillName, findPromptInput, () => Boolean(activeSkillTask?.cancelled));
       input = findPromptInput();
       if (!inserted || !input || !selectedSkill(input, skillName) || !samePrompt(draftText(input), message.prompt)) {
-        sendResponse({ success: false, error: 'Gemini metni tam olarak doğrulanamadı. @' + skillName + ' seçimini ve mesaj alanındaki taslağı kontrol edin. Tekrar veya eksik gönderim yapılmadı.' });
+        const actualLength = input ? draftText(input).length : 0;
+        sendResponse({ success: false, error: 'Gemini metni doğrulanamadı (beklenen: ' + message.prompt.length + ', editörde: ' + actualLength + ' karakter). @' + skillName + ' seçimini ve taslağı kontrol edin. Eksik veya yinelenen mesaj gönderilmedi.' });
         return;
       }
 
@@ -471,7 +473,7 @@ function registerGeminiMessageListener() {
       // Gönder butonunu bul ve tıkla
       await new Promise(r => setTimeout(r, 300));
       let sendBtn = findSendButton();
-      for (let i = 0; i < 15 && (!sendBtn || sendBtn.hasAttribute('disabled') || sendBtn.getAttribute('aria-disabled') === 'true'); i++) {
+      for (let i = 0; i < 40 && (!sendBtn || sendBtn.hasAttribute('disabled') || sendBtn.getAttribute('aria-disabled') === 'true'); i++) {
         if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
         await new Promise(r => setTimeout(r, 200));
         sendBtn = findSendButton();
@@ -487,6 +489,20 @@ function registerGeminiMessageListener() {
         if (!currentInput || !selectedSkill(currentInput, skillName) || !samePrompt(draftText(currentInput), message.prompt)) throw new Error('Mesaj gönderilmeden önce değişti.');
         if (activeSkillTask) activeSkillTask.submitted = true;
         sendBtn.click();
+        // Confirm Gemini accepted the submission rather than silently waiting on an unchanged draft.
+        let acknowledged = false;
+        for (let i = 0; i < 40; i++) {
+          if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
+          const editor = findPromptInput();
+          const current = captureResponseState();
+          if (isStreamingActive() || current.modelTurnCount > baseline.modelTurnCount ||
+              (editor && !draftText(editor))) {
+            acknowledged = true;
+            break;
+          }
+          await new Promise(r => setTimeout(r, 250));
+        }
+        if (!acknowledged) throw new Error('Gemini gönderme düğmesine basıldı ancak mesajın kabul edildiği doğrulanamadı. Yinelenen gönderim önlendi.');
       } else {
         throw new Error('Gemini mesaj gönderme düğmesi bulunamadı.');
       }
