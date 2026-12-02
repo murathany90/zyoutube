@@ -6,6 +6,7 @@
  */
 
 import { GemAutomationRequest } from '../../gem/types';
+import { selectedSkill, draftText, caretAtEnd, samePrompt, insertPrompt } from './skill-composer';
 import {
   evaluateResponseSnapshot,
   type ResponseBaseline
@@ -343,28 +344,6 @@ async function waitForResponse(options: {
 
 let activeSkillTask: { taskId: string; cancelled: boolean; submitted: boolean } | null = null;
 
-function selectedSkill(input: HTMLElement, name: string): boolean {
-  return Array.from(input.querySelectorAll('[data-at-mention-chip="true"]')).some(
-    chip => chip.getAttribute('data-doc-chip-title')?.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
-  );
-}
-
-function draftText(input: HTMLElement): string {
-  const copy = input.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('.inline-chip, [data-at-mention-chip="true"]').forEach(el => el.remove());
-  return (copy.textContent || '').replace(/[\u200b\ufeff\u00a0]/g, ' ').trim();
-}
-
-function caretAtEnd(input: HTMLElement) {
-  input.focus();
-  const range = document.createRange();
-  range.selectNodeContents(input.lastElementChild || input);
-  range.collapse(false);
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-}
-
 function visible(el: HTMLElement): boolean {
   return el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
@@ -373,6 +352,7 @@ async function ensureSkill(input: HTMLElement, name: string): Promise<HTMLElemen
   if (draftText(input)) throw new Error('Gemini mesaj alanında mevcut bir taslak var. Taslağı korumak için işlem durduruldu.');
   if (selectedSkill(input, name)) return input;
   await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
+  await new Promise(r => setTimeout(r, 300));
   if (input.querySelector('[data-at-mention-chip="true"]')) throw new Error('Farklı bir Skill seçili. Lütfen @' + name + ' seçin.');
   caretAtEnd(input);
   // Real editor input triggers Gemini's mention picker; never forge an internal chip.
@@ -387,7 +367,7 @@ async function ensureSkill(input: HTMLElement, name: string): Promise<HTMLElemen
       '[role="option"], [role="menuitem"], mat-option, [data-test-id*="mention" i] button, [data-testid*="mention" i] button'
     ));
     const option = candidates.find(el => visible(el) && (
-      (el.textContent || '').trim().toLocaleLowerCase() === name.toLocaleLowerCase() ||
+      (el.textContent || '').trim().normalize('NFC').toLocaleLowerCase('tr-TR') === name.normalize('NFC').toLocaleLowerCase('tr-TR') ||
       (el.getAttribute('aria-label') || '').trim().toLocaleLowerCase() === name.toLocaleLowerCase() ||
       Array.from(el.querySelectorAll('span')).some(span => span.textContent?.trim().toLocaleLowerCase() === name.toLocaleLowerCase())
     ));
@@ -412,7 +392,7 @@ if (!window.__ZYOUTUBE_GEMINI_AUTOMATION_LOADED__) {
 function registerGeminiMessageListener() {
   chrome.runtime.onMessage.addListener((message: GemAutomationRequest | any, sender, sendResponse) => {
     if (message.type === 'GEM_AUTOMATION_PING') {
-      sendResponse({ success: true, version: 2 });
+      sendResponse({ success: true, version: 3 });
       return true;
     }
   if (message.type === 'GEM_CANCEL' && sender.id === chrome.runtime.id) {
@@ -457,16 +437,7 @@ function registerGeminiMessageListener() {
       // Prompt alanını 10 saniye boyunca bekle, gerekirse Gem onay butonuna tıkla
       let input: HTMLElement | null = null;
       for (let i = 0; i < 20; i++) {
-        // Chat with this Gem / Bu Gem ile sohbet et butonunu bul
-        const gemChatBtn = Array.from(document.querySelectorAll('button, a')).find(el => {
-          const text = (el.textContent || '').trim().toLowerCase();
-          return text.includes('chat with this gem') || text.includes('bu gem ile sohbet et') || text.includes('sohbeti başlat');
-        });
-        if (gemChatBtn) {
-           (gemChatBtn as HTMLElement).click();
-           await new Promise(r => setTimeout(r, 1000));
-        }
-
+        if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
         input = findPromptInput();
         if (input) break;
         await new Promise(r => setTimeout(r, 500));
@@ -478,90 +449,20 @@ function registerGeminiMessageListener() {
       }
 
       if (isStreamingActive()) throw new Error('Gemini yanıt üretiyor; mevcut sohbet korunuyor.');
-      const skillName = message.skillName || 'sesleyazma';
+      const skillName = String(message.skillName || 'youtube-özet').replace(/^@/, '').normalize('NFC');
       input = await ensureSkill(input, skillName);
       if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
-      // Metin yerleştirme fonksiyonu
-      const insertTextIntoInput = (el: HTMLElement, text: string): boolean => {
-        if (el.getAttribute('contenteditable') === 'true') {
-          caretAtEnd(el);
-          // ProseMirror ve benzeri rich-text editörler için en güvenilir yöntem
-          const success = document.execCommand('insertText', false, text);
-          
-          if (!success) {
-            // Arka plan sekmelerinde (background tabs) focus() ve execCommand çalışmaz.
-            // Yöntem 1: ClipboardEvent (Paste simülasyonu)
-            try {
-              const dataTransfer = new DataTransfer();
-              dataTransfer.setData('text/plain', text);
-              const pasteEvent = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dataTransfer });
-              el.dispatchEvent(pasteEvent);
-            } catch(e) {}
-            
-            // Yöntem 2: beforeinput (ProseMirror modern input handler)
-            try {
-              const beforeInput = new InputEvent('beforeinput', { inputType: 'insertText', data: text, bubbles: true, cancelable: true });
-              el.dispatchEvent(beforeInput);
-            } catch(e) {}
-            
-            // Yöntem 3: TextEvent (Eski ama güçlü textInput simülasyonu)
-            try {
-              const textEvent = document.createEvent('TextEvent') as any;
-              textEvent.initTextEvent('textInput', true, true, window, text, 9, "en-US");
-              el.dispatchEvent(textEvent);
-            } catch (e) {}
-
-            // Fallback: Doğrudan içeriği yerleştir
-            if (!el.textContent || el.textContent.length < 10) {
-              // Never replace the rich editor or its Skill chip.
-              return false;
-            }
-          }
-          return true;
-        } else if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
-          el.focus();
-          el.value = text;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        }
-        return false;
-      };
-
-      // Metin içeriğinin başarılı yazılıp yazılmadığını kontrol et
-      const hasContent = (el: HTMLElement): boolean => {
-        const val = (el as HTMLInputElement).value?.trim?.() || '';
-        return (draftText(el).length >= message.prompt.trim().length || val.length >= message.prompt.trim().length) && selectedSkill(el, skillName);
-      };
-
       const baseline = captureResponseState();
-      // İlk deneme: Metni yerleştir
-      insertTextIntoInput(input, ' ' + message.prompt);
-      await new Promise(r => setTimeout(r, 800));
-
-      // Yapıştırma başarısız olduysa, background tab çalışmama sorununu aşmak için
-      // chrome API ile sekmeyi aktif yap ve yeniden dene
-      if (!hasContent(input)) {
-        console.warn('[ZYouTube] İlk yapıştırma denemesi başarısız, sekme aktif edilerek yeniden deneniyor...');
-        try {
-          // Background'a "beni aktif yap" mesajı gönder
-          await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' });
-          await new Promise(r => setTimeout(r, 1000));
-          
-          // Input'u yeniden bul (DOM değişmiş olabilir)
-          input = findPromptInput();
-          if (input) {
-            insertTextIntoInput(input, message.prompt);
-            await new Promise(r => setTimeout(r, 800));
-          }
-        } catch (retryErr) {
-          console.warn('[ZYouTube] Sekme aktif etme denemesi başarısız:', retryErr);
-        }
-      }
-
-      // Son kontrol
-      if (!input || !hasContent(input)) {
-        sendResponse({ success: false, error: 'Metin yapıştırılamadı. Lütfen Gemini sekmesini ön plana getirin ve tekrar deneyin.' });
+      // Foreground activation BEFORE insertion, even for an already-selected chip.
+      await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
+      await new Promise(r => setTimeout(r, 350));
+      input = findPromptInput();
+      if (!input || !selectedSkill(input, skillName)) throw new Error('Gemini Skill seçimi kayboldu; mesaj gönderilmedi.');
+      if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
+      const inserted = await insertPrompt(input, message.prompt, skillName, findPromptInput, () => Boolean(activeSkillTask?.cancelled));
+      input = findPromptInput();
+      if (!inserted || !input || !selectedSkill(input, skillName) || !samePrompt(draftText(input), message.prompt)) {
+        sendResponse({ success: false, error: 'Gemini metni tam olarak doğrulanamadı. @' + skillName + ' seçimini ve mesaj alanındaki taslağı kontrol edin. Tekrar veya eksik gönderim yapılmadı.' });
         return;
       }
 
@@ -569,7 +470,12 @@ function registerGeminiMessageListener() {
       if (!selectedSkill(input, skillName)) throw new Error('Skill seçimi kayboldu; mesaj gönderilmedi.');
       // Gönder butonunu bul ve tıkla
       await new Promise(r => setTimeout(r, 300));
-      const sendBtn = findSendButton();
+      let sendBtn = findSendButton();
+      for (let i = 0; i < 15 && (!sendBtn || sendBtn.hasAttribute('disabled') || sendBtn.getAttribute('aria-disabled') === 'true'); i++) {
+        if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
+        await new Promise(r => setTimeout(r, 200));
+        sendBtn = findSendButton();
+      }
       if (sendBtn) {
         // Disabled kontrolü
         if (sendBtn.hasAttribute('disabled')) {
@@ -577,6 +483,8 @@ function registerGeminiMessageListener() {
           await new Promise(r => setTimeout(r, 1000));
         }
         if (activeSkillTask?.cancelled || sendBtn.hasAttribute('disabled') || sendBtn.getAttribute('aria-disabled') === 'true') throw new Error('Gönderme düğmesi hazır değil.');
+        const currentInput = findPromptInput();
+        if (!currentInput || !selectedSkill(currentInput, skillName) || !samePrompt(draftText(currentInput), message.prompt)) throw new Error('Mesaj gönderilmeden önce değişti.');
         if (activeSkillTask) activeSkillTask.submitted = true;
         sendBtn.click();
       } else {
