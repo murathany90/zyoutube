@@ -198,15 +198,11 @@ const Popup = () => {
     });
   };
 
-  const validateGemUrl = (url: string) => {
-    if (!url) { setGemUrlError(''); return; }
-    const result = GemSettingsService.validateGemUrl(url);
-    setGemUrlError(result.valid ? '' : (result.error || ''));
-  };
+  const validateSkillName = (name: string) => { setGemUrlError(name.trim() ? '' : 'Skill adı boş olamaz.'); };
 
   const tabItems: { id: typeof activeTab; label: string }[] = [
     { id: 'general', label: 'Genel' },
-    { id: 'gemini-gem', label: 'Gemini Gem' },
+    { id: 'gemini-gem', label: 'Gemini Skill' },
     { id: 'api', label: 'API' },
     { id: 'local', label: 'Yerel AI' },
     { id: 'history', label: 'Özet Listesi' },
@@ -291,9 +287,9 @@ const Popup = () => {
                 <select style={selectStyle} value={settings.defaultEngine}
                   onChange={e => saveGeneralSettings({ ...settings, defaultEngine: e.target.value as SummaryEngine })}
                 >
-                  <option value="gemini-gem">Gemini Gem</option>
+                  <option value="gemini-gem">Gemini Skill</option>
                   <option value="openai-compatible">API (DeepSeek / OpenAI)</option>
-                  {localStatus?.isReady && <option value="chrome-local">Yerel AI</option>}
+                  <option value="chrome-local" disabled>Yerel AI (henüz desteklenmiyor)</option>
                 </select>
               </div>
               <div>
@@ -325,24 +321,24 @@ const Popup = () => {
         {/* ─── GEMINI GEM ────────────────── */}
         {activeTab === 'gemini-gem' && (
           <div>
-            <div style={sectionTitle}>Gem URL</div>
+            <div style={sectionTitle}>Skill adı</div>
             <div style={{ background: 'var(--zy-card-bg, #fff)', borderRadius: '8px', border: '1px solid #e5e7eb', padding: '12px' }}>
               <input
-                type="url"
+                type="text"
                 style={{ ...inputStyle, borderColor: gemUrlError ? '#ef4444' : 'var(--zy-border, #d1d5db)' }}
-                value={gemSettings.gemUrl}
+                value={gemSettings.skillName ?? 'sesleyazma'}
                 onChange={e => {
                   const url = e.target.value;
-                  setGemSettings(prev => ({ ...prev, gemUrl: url }));
-                  validateGemUrl(url);
+                  setGemSettings(prev => ({ ...prev, skillName: url.replace(/^@/, '') }));
+                  validateSkillName(url.replace(/^@/, ''));
                 }}
                 onBlur={() => saveGem(gemSettings)}
-                placeholder="https://gemini.google.com/gem/..."
+                placeholder="sesleyazma"
               />
               {gemUrlError && <p style={{ color: '#ef4444', fontSize: '11px', marginTop: '4px' }}>{gemUrlError}</p>}
-              {!gemUrlError && gemSettings.gemUrl && <p style={{ color: '#22c55e', fontSize: '11px', marginTop: '4px' }}>✓ URL geçerli</p>}
+              {!gemUrlError && gemSettings.skillName && <p style={{ color: '#22c55e', fontSize: '11px', marginTop: '4px' }}>✓ Skill adı ayarlandı</p>}
               <p style={{ color: '#9ca3af', fontSize: '11px', marginTop: '6px' }}>
-                Gemini Gem paylaşım URL'sini yapıştırın. Örnek: https://gemini.google.com/gem/1yAw.../
+                Açık Gemini sekmesinde @sesleyazma Skill seçilir. Gerçek Skill çipi doğrulanmadan mesaj gönderilmez.
               </p>
             </div>
 
@@ -377,17 +373,17 @@ const Popup = () => {
 
             <div style={sectionTitle}>Durum</div>
             <div style={{ background: 'var(--zy-card-bg, #fff)', borderRadius: '8px', border: '1px solid #e5e7eb', padding: '12px', fontSize: '13px' }}>
-              {!gemSettings.gemUrl ? (
+              {!gemSettings.skillName ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#f59e0b' }}>
-                  <span>⚠</span> Gem URL ayarlanmadı
+                  <span>⚠</span> Skill adı ayarlanmadı
                 </div>
               ) : gemUrlError ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ef4444' }}>
-                  <span>✕</span> URL geçersiz
+                  <span>✕</span> Skill adı geçersiz
                 </div>
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#22c55e' }}>
-                  <span>✓</span> Gem URL geçerli — kullanıma hazır
+                  <span>✓</span> Skill adı ayarlandı — canlı seçim gönderim öncesi doğrulanır
                 </div>
               )}
             </div>
