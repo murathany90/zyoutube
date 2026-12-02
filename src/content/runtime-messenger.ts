@@ -43,31 +43,32 @@ export async function sendRuntimeMessage<TPayload = any, TResponse = any>(
       }
 
       let timedOut = false;
+      let timeoutId: number | undefined;
+      const cleanup = () => { if (timeoutId !== undefined) window.clearTimeout(timeoutId); options?.signal?.removeEventListener('abort', onAbort); };
+      const onAbort = () => { timedOut = true; cleanup(); reject(new RuntimeMessengerError('REQUEST_CANCELLED', 'Request was cancelled')); };
 
       if (options?.signal) {
         if (options.signal.aborted) {
           reject(new RuntimeMessengerError('REQUEST_CANCELLED', 'Request was cancelled'));
           return;
         }
-        const onAbort = () => {
-          timedOut = true;
-          reject(new RuntimeMessengerError('REQUEST_CANCELLED', 'Request was cancelled'));
-        };
         options.signal.addEventListener('abort', onAbort, { once: true });
       }
 
-      const timeoutId = window.setTimeout(() => {
+      timeoutId = window.setTimeout(() => {
         timedOut = true;
+        cleanup();
         reject(new RuntimeMessengerError('BACKGROUND_TIMEOUT', 'Background did not respond in time'));
       }, timeoutMs);
 
       chrome.runtime.sendMessage(message, (response: any) => {
-        window.clearTimeout(timeoutId);
+        cleanup();
 
+        const lastError = chrome.runtime.lastError;
         if (timedOut) return;
 
-        if (chrome.runtime.lastError) {
-          const errMsg = chrome.runtime.lastError.message || '';
+        if (lastError) {
+          const errMsg = lastError.message || '';
           if (errMsg.includes('invalidated') || errMsg.includes('Extension context')) {
             if (shouldLog('invalidated')) {
               console.warn('ZYouTube: Extension context invalidated');
