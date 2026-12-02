@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SummaryResult, AITaskStatus, SummaryRequest } from '../../ai/types';
 import { YouTubeTranscriptProvider } from '../../transcript/youtube-provider';
-import { AISettingsService } from '../../settings/ai-settings';
 import { SummaryEngine } from '../../gem/types';
 import { sendRuntimeMessage } from '../runtime-messenger';
 import { TranscriptSegment, TranscriptResult } from '../../transcript/types';
@@ -99,11 +98,12 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   const [selectedLanguage, setSelectedLanguage] = useState<'tr' | 'en' | 'tr-en'>('tr-en');
 
   useEffect(() => {
-    AISettingsService.getSettings().then(s => {
+    sendRuntimeMessage({ type: 'GET_SUMMARY_PREFERENCES' }).then(s => {
+      if (!s?.success) return;
       setSelectedEngine(s.defaultEngine);
       setSelectedLength(s.defaultLength);
       setSelectedLanguage(s.defaultLanguage);
-    });
+    }).catch(console.error);
   }, []);
 
   // Video değişiminde sıfırla
@@ -298,18 +298,15 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
   const handleEngineChange = async (val: SummaryEngine) => {
     setSelectedEngine(val);
-    const s = await AISettingsService.getSettings();
-    await AISettingsService.saveSettings({ ...s, defaultEngine: val });
+    await sendRuntimeMessage({ type: 'SET_SUMMARY_PREFERENCE', key: 'defaultEngine', value: val }).catch(console.error);
   };
   const handleLengthChange = async (val: 'short'|'standard'|'detailed') => {
     setSelectedLength(val);
-    const s = await AISettingsService.getSettings();
-    await AISettingsService.saveSettings({ ...s, defaultLength: val });
+    await sendRuntimeMessage({ type: 'SET_SUMMARY_PREFERENCE', key: 'defaultLength', value: val }).catch(console.error);
   };
   const handleLanguageChange = async (val: 'tr'|'en'|'tr-en') => {
     setSelectedLanguage(val);
-    const s = await AISettingsService.getSettings();
-    await AISettingsService.saveSettings({ ...s, defaultLanguage: val });
+    await sendRuntimeMessage({ type: 'SET_SUMMARY_PREFERENCE', key: 'defaultLanguage', value: val }).catch(console.error);
   };
 
   const renderSelectors = () => (
