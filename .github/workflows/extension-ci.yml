@@ -1,0 +1,31 @@
+name: Extension CI
+on:
+  push:
+    branches: [main, 'fix/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build:clean
+      - run: test -f dist/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZYouTube-AI-extension
+          path: dist/
+          if-no-files-found: error
+      - run: npx playwright install --with-deps chromium
+      - run: xvfb-run -a npm run test:privacy
+      - run: xvfb-run -a npm run test:fixture
+      - run: xvfb-run -a npm run test:extension
