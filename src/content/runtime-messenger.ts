@@ -36,6 +36,7 @@ export async function sendRuntimeMessage<TPayload = any, TResponse = any>(
   const timeoutMs = options?.timeoutMs ?? 3000;
 
   return new Promise<TResponse>((resolve, reject) => {
+    let cleanup = () => {};
     try {
       if (!chrome?.runtime?.id) {
         reject(new RuntimeMessengerError('BACKGROUND_UNAVAILABLE', 'Extension context not available'));
@@ -44,7 +45,7 @@ export async function sendRuntimeMessage<TPayload = any, TResponse = any>(
 
       let timedOut = false;
       let timeoutId: number | undefined;
-      const cleanup = () => { if (timeoutId !== undefined) window.clearTimeout(timeoutId); options?.signal?.removeEventListener('abort', onAbort); };
+      cleanup = () => { if (timeoutId !== undefined) window.clearTimeout(timeoutId); options?.signal?.removeEventListener('abort', onAbort); };
       const onAbort = () => { timedOut = true; cleanup(); reject(new RuntimeMessengerError('REQUEST_CANCELLED', 'Request was cancelled')); };
 
       if (options?.signal) {
@@ -82,6 +83,7 @@ export async function sendRuntimeMessage<TPayload = any, TResponse = any>(
         }
       });
     } catch (e: any) {
+      cleanup();
       if (e instanceof RuntimeMessengerError) {
         reject(e);
         return;
