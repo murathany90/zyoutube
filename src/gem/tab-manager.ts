@@ -50,7 +50,7 @@ export class GemTabManager {
       // Mevcut sekmeyi doğru URL'ye yönlendir (gerekirse)
       try {
         const currentTab = await chrome.tabs.get(existing.tabId);
-        if (currentTab.url !== gemUrl) {
+        if (!currentTab.url || new URL(currentTab.url).pathname !== new URL(gemUrl).pathname) {
           await chrome.tabs.update(existing.tabId, { url: gemUrl });
         }
         // Sekmeyi arka planda tut (aktif yapma)
@@ -64,7 +64,7 @@ export class GemTabManager {
     // Yeni sekme aç — aktif: false yaparak Youtube sekmesinde kalınmasını sağlıyoruz
     const tab = await chrome.tabs.create({
       url: gemUrl,
-      active: false,
+      active: !_settings.tryBackgroundTab,
     });
 
     if (!tab.id) throw new Error('Sekme oluşturulamadı.');
