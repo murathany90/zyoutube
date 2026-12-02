@@ -21,9 +21,10 @@ jobs:
       - run: npm run test:unit
       - run: npm run build:clean
       - run: test -f dist/manifest.json
+      - run: node scripts/verify-content-scripts.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ZYouTube-AI-v1.2.0-extension
+          name: ZYouTube-AI-v1.2.1-extension
           path: dist/
           if-no-files-found: error
       - run: npx playwright install --with-deps chromium
