@@ -358,7 +358,7 @@ function draftText(input: HTMLElement): string {
 function caretAtEnd(input: HTMLElement) {
   input.focus();
   const range = document.createRange();
-  range.selectNodeContents(input);
+  range.selectNodeContents(input.lastElementChild || input);
   range.collapse(false);
   const selection = window.getSelection();
   selection?.removeAllRanges();
@@ -372,6 +372,7 @@ function visible(el: HTMLElement): boolean {
 async function ensureSkill(input: HTMLElement, name: string): Promise<HTMLElement> {
   if (draftText(input)) throw new Error('Gemini mesaj alanında mevcut bir taslak var. Taslağı korumak için işlem durduruldu.');
   if (selectedSkill(input, name)) return input;
+  await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
   if (input.querySelector('[data-at-mention-chip="true"]')) throw new Error('Farklı bir Skill seçili. Lütfen @' + name + ' seçin.');
   caretAtEnd(input);
   // Real editor input triggers Gemini's mention picker; never forge an internal chip.
