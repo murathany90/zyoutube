@@ -437,14 +437,13 @@ class YouTubePanelManager {
     if (this.isInvalidated) return;
 
     const videoId = this.getVideoId();
-    if (!videoId) return;
+    if (!videoId) { this.clearNavigationResources(); this.unmountPanel(); this.currentVideoId = ''; return; }
 
     // If video changed, reset navigation-scoped resources (panel stays mounted)
     if (videoId !== this.currentVideoId && this.currentVideoId !== '') {
       this.clearNavigationResources();
       this.currentVideoId = videoId;
-      this.renderPanel(videoId);
-      return;
+      if (this.panelRoot && document.getElementById('zyoutube-panel-host')) this.renderPanel(videoId);
     }
 
     try {
@@ -458,10 +457,13 @@ class YouTubePanelManager {
       const pingOk = await this.pingBackground();
       if (!pingOk && this.isInvalidated) return;
 
+      if (videoId !== this.getVideoId()) return;
       if (!document.getElementById('zyoutube-panel-host')) {
+        this.navIntervals.forEach(id => window.clearInterval(id));
+        this.navIntervals.clear();
         let mountRetries = 0;
         const mountInterval = this.setNavInterval(() => {
-          if (this.mountPanel(videoId) || mountRetries > 10) {
+          if (videoId !== this.getVideoId() || !this._panelEnabled || this.mountPanel(videoId) || mountRetries > 10) {
             this.clearNavInterval(mountInterval);
           }
           mountRetries++;
@@ -483,14 +485,14 @@ class YouTubePanelManager {
     this.navIntervals.delete(id);
   }
 
+  private onNavigate = () => { void this.init(); };
+
   public start() {
     this.init();
     this.setupBootstrapObserver();
 
     // YouTube SPA navigasyonunu dinle
-    document.addEventListener('yt-navigate-finish', () => {
-      this.init();
-    });
+    document.addEventListener('yt-navigate-finish', this.onNavigate);
 
     this.messageListener = (message, _sender, sendResponse) => {
       if (message.type === 'YOUTUBE_URL_CHANGED') {
@@ -498,12 +500,14 @@ class YouTubePanelManager {
       } else if (message.type === 'PANEL_SETTINGS_CHANGED') {
         this.init();
       } else if (message.type === 'STOP_EXTENSION') {
+        this._panelEnabled = false;
+        this.clearNavigationResources();
         this.unmountPanel();
       } else if (message.type === 'START_EXTENSION') {
         this.init();
       } else if (message.type === 'COPY_TO_CLIPBOARD') {
-        navigator.clipboard.writeText(message.text).catch(err => console.error('Panoya kopyalanamadı', err));
-        if (sendResponse) sendResponse({ success: true });
+        navigator.clipboard.writeText(message.text).then(() => sendResponse({ success: true }), () => sendResponse({ success: false }));
+        return true;
       }
     };
     chrome.runtime.onMessage.addListener(this.messageListener);
@@ -514,6 +518,8 @@ class YouTubePanelManager {
           if (changes[PANEL_ENABLED_KEY] !== undefined) {
             const enabled = changes[PANEL_ENABLED_KEY].newValue;
             if (enabled === false) {
+              this._panelEnabled = false;
+              this.clearNavigationResources();
               this.unmountPanel();
             } else {
               this.init();
@@ -541,15 +547,21 @@ class YouTubePanelManager {
           const sec = document.querySelector('#secondary');
           if (sec && !document.getElementById('zyoutube-panel-host')) {
             const vid = this.getVideoId();
-            if (vid) this.mountPanel(vid);
+            if (vid && this._panelEnabled && !this.isInvalidated) void this.init();
           }
         });
+        this.reattachObserver = observer;
         observer.observe(document.body, { childList: true, subtree: true });
       }
     }, 10000));
   }
 
+  private reattachObserver: MutationObserver | null = null;
+
   public destroy() {
+    document.removeEventListener('yt-navigate-finish', this.onNavigate);
+    this.reattachObserver?.disconnect();
+    this.reattachObserver = null;
     this.navIntervals.forEach(id => window.clearInterval(id));
     this.navTimeouts.forEach(id => window.clearTimeout(id));
     this.navIntervals.clear();
@@ -587,6 +599,4 @@ if ((window as any).__zyoutube_controller__) {
 const manager = new YouTubePanelManager();
 (window as any).__zyoutube_controller__ = manager;
 
-if (window.location.href.includes('youtube.com/watch') || window.location.href.includes('localhost:3000')) {
-  manager.start();
-}
+manager.start();
