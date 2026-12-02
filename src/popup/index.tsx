@@ -326,19 +326,19 @@ const Popup = () => {
               <input
                 type="text"
                 style={{ ...inputStyle, borderColor: gemUrlError ? '#ef4444' : 'var(--zy-border, #d1d5db)' }}
-                value={gemSettings.skillName ?? 'sesleyazma'}
+                value={gemSettings.skillName ?? 'youtube-özet'}
                 onChange={e => {
                   const url = e.target.value;
                   setGemSettings(prev => ({ ...prev, skillName: url.replace(/^@/, '') }));
                   validateSkillName(url.replace(/^@/, ''));
                 }}
                 onBlur={() => saveGem(gemSettings)}
-                placeholder="sesleyazma"
+                placeholder="youtube-özet"
               />
               {gemUrlError && <p style={{ color: '#ef4444', fontSize: '11px', marginTop: '4px' }}>{gemUrlError}</p>}
               {!gemUrlError && gemSettings.skillName && <p style={{ color: '#22c55e', fontSize: '11px', marginTop: '4px' }}>✓ Skill adı ayarlandı</p>}
               <p style={{ color: '#9ca3af', fontSize: '11px', marginTop: '6px' }}>
-                Açık Gemini sekmesinde @sesleyazma Skill seçilir. Gerçek Skill çipi doğrulanmadan mesaj gönderilmez.
+                Açık Gemini sekmesinde @youtube-özet Skill seçilir. Gerçek Skill çipi doğrulanmadan mesaj gönderilmez.
               </p>
             </div>
 
