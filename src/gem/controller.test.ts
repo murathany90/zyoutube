@@ -127,7 +127,7 @@ describe('GemController task idempotency and fallback tab reuse', () => {
     expect(second.success).toBe(false);
     expect((await first).success).toBe(true);
     expect(openGemTab).toHaveBeenCalledTimes(1);
-    expect(tabsSendMessage.mock.calls.find(([, message]) => message.type === 'GEM_AUTOMATE')?.[1].skillName).toBe('sesleyazma');
+    expect(tabsSendMessage.mock.calls.find(([, message]) => message.type === 'GEM_AUTOMATE')?.[1].skillName).toBe('youtube-özet');
   });
 
   it('automation fallback activates the selected tab instead of creating a second tab', async () => {
