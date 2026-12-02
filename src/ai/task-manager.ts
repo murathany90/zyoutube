@@ -44,7 +44,7 @@ export class AITaskManager {
     this.abortControllers.set(task.taskId, controller);
 
     try {
-      // ─── Gemini Gem akışı ───
+      // ─── Gemini Skill akışı ───
       if (engine === 'gemini-gem') {
         return await this.runGemEngine(request, task, onProgress);
       }
@@ -181,7 +181,7 @@ export class AITaskManager {
     task: AITask,
     onProgress?: (status: AITaskStatus, message?: string, progress?: number) => void
   ): Promise<SummaryResult> {
-    this.updateStatus(task.taskId, 'preparing', onProgress, 'Gemini Gem hazırlanıyor...');
+    this.updateStatus(task.taskId, 'preparing', onProgress, 'Gemini Skill hazırlanıyor...');
 
     GemController.onStatusChange(task.taskId, (info) => {
       if (onProgress) onProgress('summarizing', info.message, undefined);
@@ -223,8 +223,8 @@ export class AITaskManager {
 
     throw new AIProviderError({
       code: 'GEM_NOT_CONFIGURED',
-      userMessage: 'Gemini Gem ayarları eksik veya geçersiz.',
-      retryable: false,
+      userMessage: gemResult.fallbackMessage || 'Gemini Skill ayarları eksik veya geçersiz.',
+      retryable: true,
     });
   }
 
