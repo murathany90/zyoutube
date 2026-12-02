@@ -37,7 +37,7 @@ export class GemTabManager {
       }
     }
     // Herhangi bir Gemini sekmesi
-    return tabs.length > 0 ? tabs[0] : null;
+    return null;
   }
 
   /**
@@ -54,7 +54,7 @@ export class GemTabManager {
           await chrome.tabs.update(existing.tabId, { url: gemUrl });
         }
         // Sekmeyi arka planda tut (aktif yapma)
-        await chrome.tabs.update(existing.tabId, { active: false });
+        // Keep the already-open tab in its current activation state.
         return { tabId: existing.tabId, isNew: false };
       } catch {
         // Sekme artık yoksa veya erişilemiyorsa yeni aç
