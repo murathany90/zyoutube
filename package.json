@@ -1,11 +1,11 @@
 {
   "name": "zyoutube-ai",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && node scripts/finalize-content-scripts.mjs",
     "clean:dist": "node scripts/clean-dist.mjs",
     "icons:generate": "node scripts/generate-icons.mjs",
     "build:clean": "npm run clean:dist && npm run build",
