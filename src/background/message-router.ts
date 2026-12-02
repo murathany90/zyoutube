@@ -25,6 +25,8 @@ export type ExtensionMessage =
   | { type: 'GET_SUMMARY_TASK_STATE'; videoId: string }
   | { type: 'ACK_SUMMARY_TERMINAL'; taskId: string }
   | { type: 'CANCEL_CORRECTION'; taskId: string }
+  | { type: 'GET_SUMMARY_PREFERENCES' }
+  | { type: 'SET_SUMMARY_PREFERENCE'; key: 'defaultEngine' | 'defaultLength' | 'defaultLanguage'; value: string }
   | { type: 'GET_PANEL_SETTINGS' }
   | { type: 'GET_GEM_SETTINGS' }
   | { type: 'PANEL_SETTINGS_CHANGED' }
@@ -170,6 +172,17 @@ export function setupMessageRouter() {
       return true;
     }
 
+    if (message.type === 'GET_SUMMARY_PREFERENCES' || message.type === 'SET_SUMMARY_PREFERENCE') {
+      if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab?.id) { sendResponse({ success: false }); return true; }
+      if (message.type === 'GET_SUMMARY_PREFERENCES') {
+        AISettingsService.getSettings().then(s => sendResponse({ success: true, defaultEngine: s.defaultEngine === 'chrome-local' ? 'gemini-gem' : s.defaultEngine, defaultLength: s.defaultLength, defaultLanguage: s.defaultLanguage })).catch(() => sendResponse({ success: false }));
+      } else {
+        const allowed = { defaultEngine: ['gemini-gem','openai-compatible'], defaultLength: ['short','standard','detailed'], defaultLanguage: ['tr','en','tr-en'] };
+        if (!Object.prototype.hasOwnProperty.call(allowed, message.key) || !allowed[message.key].includes(message.value)) { sendResponse({ success: false }); return true; }
+        AISettingsService.patchSummaryPreference(message.key, message.value).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
+      }
+      return true;
+    }
     // 2. Settings requests - no tab required
     if (message.type === 'GET_PANEL_SETTINGS') {
       GemSettingsService.getPanelSettings().then(s => sendResponse(s)).catch(() => sendResponse(null));
@@ -263,6 +276,8 @@ export function setupMessageRouter() {
             result
           }, taskState, {
             persist: async (key, state) => {
+              const current = await chrome.storage.session.get(key);
+              if (!current[key]) throw new Error('Task no longer active');
               await chrome.storage.session.set({ [key]: state });
             },
             deliver: (targetTabId, contentMessage) =>
@@ -374,24 +389,23 @@ export function setupMessageRouter() {
     if (message.type === 'CANCEL_SUMMARY') {
       const { taskId } = message;
 
-      chrome.storage.session.get(summaryTaskStorageKey(taskId)).then(data => {
+      chrome.storage.session.get(summaryTaskStorageKey(taskId)).then(async data => {
         const taskState = data[summaryTaskStorageKey(taskId)] as
           | SummaryTaskState
           | undefined;
-        if (taskState?.engine === 'openai-compatible') {
+        if (!taskState || taskState.tabId !== sender.tab?.id) { sendResponse({ success: false, error: 'Task ownership mismatch' }); return; }
+        if (taskState.engine === 'openai-compatible') {
           chrome.runtime.sendMessage({
             type: 'API_SUMMARY_CANCEL',
             taskId,
             videoId: taskState.videoId
           }).catch(console.error);
         }
-        return chrome.storage.session.remove(summaryTaskStorageKey(taskId));
-      }).then(() => {
+        await chrome.storage.session.remove(summaryTaskStorageKey(taskId));
         summaryTaskCoordinator.release(taskId);
-      }).catch(console.error);
-
-      AITaskManager.cancelTask(taskId).catch(console.error);
-      sendResponse({ success: true });
+        await AITaskManager.cancelTask(taskId);
+        sendResponse({ success: true });
+      }).catch(() => sendResponse({ success: false }));
       return true;
     }
 
@@ -442,7 +456,7 @@ export function setupMessageRouter() {
     if (message.type === 'CANCEL_CORRECTION') {
       const { taskId } = message;
       chrome.storage.session.get(`api_task_${taskId}`).then((data) => {
-        if (data[`api_task_${taskId}`]) {
+        if (data[`api_task_${taskId}`]?.tabId === sender.tab?.id && sender.tab?.id !== undefined) {
           chrome.runtime.sendMessage({ type: 'API_CORRECTION_CANCEL', taskId, videoId: '' }).catch(console.error);
           chrome.storage.session.remove(`api_task_${taskId}`).catch(console.error);
         }
