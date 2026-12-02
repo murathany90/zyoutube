@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZYouTube AI (Test)",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "YouTube videoları için AI destekli transkript, düzeltme, özet ve geçmiş eklentisi (test build).",
   "icons": {
     "16": "icons/zyoutube-ai-16.png",
