@@ -1,3 +1,10 @@
+## v1.2.1 — Gemini @youtube-özet
+
+- Eski sesleyazma ayarı otomatik olarak youtube-özet adına taşınır; özel adlar korunur.
+- Production YouTube content script artık klasik, tek dosyalı bundle olarak yüklenir; CRXJS dinamik import loader kullanılmaz.
+- Gemini sekmesi metin aktarımından önce odaklanır; çok satırlı Quill metni ve gerçek Skill çipi doğrulanır, kısmi aktarımda ikinci kopya gönderilmez.
+- Gerçek Google oturumu ile canlı kabul testi gereklidir.
+
 ## v1.2.0 — Gemini Skill geçişi (geliştirme dalı)
 
 - Varsayılan Gemini hedefi: `https://gemini.google.com/app`; eski Gem URL ayarı artık kullanılmaz.
