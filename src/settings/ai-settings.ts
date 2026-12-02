@@ -129,7 +129,7 @@ export class AISettingsService {
         if (provider.isSessionStorage && provider.apiKey) {
           await chrome.storage.session.set({ [this.SESSION_PREFIX + key]: provider.apiKey });
           provider.apiKey = undefined;
-        } else if (!provider.isSessionStorage) {
+        } else {
           await chrome.storage.session.remove(this.SESSION_PREFIX + key);
         }
       }
