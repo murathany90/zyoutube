@@ -20,7 +20,7 @@ export interface GemSettings {
 
 export const DEFAULT_GEM_SETTINGS: GemSettings = {
   gemUrl: 'https://gemini.google.com/app',
-  skillName: 'sesleyazma',
+  skillName: 'youtube-özet',
   tryBackgroundTab: true,
   fallbackToVisibleTab: true,
   autoCloseTab: true,
