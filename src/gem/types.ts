@@ -8,6 +8,7 @@ export type SummaryEngine = 'gemini-gem' | 'openai-compatible' | 'chrome-local';
 
 export interface GemSettings {
   gemUrl: string;
+  skillName?: string;
   tryBackgroundTab: boolean;
   fallbackToVisibleTab: boolean;
   autoCloseTab: boolean;
@@ -18,7 +19,8 @@ export interface GemSettings {
 }
 
 export const DEFAULT_GEM_SETTINGS: GemSettings = {
-  gemUrl: '',
+  gemUrl: 'https://gemini.google.com/app',
+  skillName: 'sesleyazma',
   tryBackgroundTab: true,
   fallbackToVisibleTab: true,
   autoCloseTab: true,
@@ -67,6 +69,7 @@ export interface GemAutomationRequest {
   taskId: string;
   videoId: string;
   gemUrl: string;
+  skillName?: string;
   prompt: string;
   maxPromptLength: number;
   timeoutMs?: number;
