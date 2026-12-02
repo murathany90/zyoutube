@@ -117,6 +117,19 @@ describe('GemController task idempotency and fallback tab reuse', () => {
     ).toHaveLength(1);
   });
 
+  it('rejects a different concurrent task and forwards the Skill name', async () => {
+    tabsSendMessage.mockImplementation(async (_tabId, message) => {
+      if (message.type === 'GEM_AUTOMATION_PING') return { success: true };
+      return { success: true, completed: true, text: 'Bu, Skill kullanılarak oluşturulmuş yeterince uzun bir test özetidir.' };
+    });
+    const first = GemController.summarize(request('skill-first'));
+    const second = await GemController.summarize(request('skill-second'));
+    expect(second.success).toBe(false);
+    expect((await first).success).toBe(true);
+    expect(openGemTab).toHaveBeenCalledTimes(1);
+    expect(tabsSendMessage.mock.calls.find(([, message]) => message.type === 'GEM_AUTOMATE')?.[1].skillName).toBe('sesleyazma');
+  });
+
   it('automation fallback activates the selected tab instead of creating a second tab', async () => {
     tabsSendMessage.mockImplementation(async (_tabId, message) => {
       if (message.type === 'GEM_AUTOMATION_PING') return { success: true };
