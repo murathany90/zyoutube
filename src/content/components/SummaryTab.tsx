@@ -239,7 +239,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
       setTaskId(request.taskId);
       activeTaskIdRef.current = request.taskId;
-      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Gem başlatılıyor...' : 'AI Sağlayıcı aranıyor...');
+      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Skill başlatılıyor...' : 'AI Sağlayıcı aranıyor...');
 
       const startResponse = await sendRuntimeMessage({
         type: 'START_SUMMARY',
@@ -291,7 +291,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   };
 
   const engineLabels: Record<SummaryEngine, string> = {
-    'gemini-gem': 'Gemini Gem',
+    'gemini-gem': 'Gemini Skill',
     'openai-compatible': 'API',
     'chrome-local': 'Yerel AI',
   };
@@ -319,9 +319,9 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         <select value={selectedEngine} onChange={e => handleEngineChange(e.target.value as SummaryEngine)}
           style={{ width: '100%', fontSize: '12px', padding: '5px', border: '1px solid var(--zy-border, #d1d5db)', borderRadius: '4px', backgroundColor: 'var(--zy-card-bg, #fff)', color: 'var(--zy-text, #111827)' }}
         >
-          <option value="gemini-gem">Gemini Gem</option>
+          <option value="gemini-gem">Gemini Skill</option>
           <option value="openai-compatible">API</option>
-          <option value="chrome-local">Yerel AI</option>
+          <option value="chrome-local" disabled>Yerel AI (henüz desteklenmiyor)</option>
         </select>
       </div>
       <div>
@@ -360,7 +360,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
             transition: 'background 0.15s', alignSelf: 'flex-start',
           }}
         >
-          {selectedEngine === 'gemini-gem' ? 'Gemini Gem ile Özetle' : 'Şimdi Özetle'}
+          {selectedEngine === 'gemini-gem' ? 'Gemini Skill ile Özetle' : 'Şimdi Özetle'}
         </button>
       </div>
     );
