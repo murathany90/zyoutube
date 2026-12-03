@@ -1,3 +1,14 @@
+## v1.3.0 — Chrome Yerel AI
+
+- Özet motoru olarak Yerel AI (Gemini Nano) seçilebilir; mevcut Gemini Skill ve API motorları korunur.
+- İşlem, kullanıcı etkileşimi ve model indirmesine izin veren ayrı bir eklenti çalışma sekmesinde yürütülür. Hazır modellerle otomatik başlar; gerektiğinde Başlat veya Hazırla düğmesini kullanın.
+- Summarizer API için İngilizce giriş/çıkış açıkça bildirilir; Türkçe ve diğer girişler gerektiğinde Chrome Translator API ile İngilizceye çevrilir. Türkçe çıktı yerel çeviridir.
+- Transkript zaman aralıkları korunarak parçalanır; modelin ölçülen giriş kotası varsa kullanılır. Birleştirme sırasında video sonu atlanmaz.
+- Ayarlardaki Yerel AI sekmesinden model merkezi, indirme, özet/çeviri performans testi ve deneysel Proofreader testi açılabilir. İsteğe bağlı Prompt API çıkarımı ve cache ayarları vardır.
+- Özet, sonuç, çıkarımlar ve teknik terimler panelde gösterilir. Yerel motor web araştırması yapmaz. Üretilen teknik bilgi doğrulanmalıdır.
+- Çalışma sekmesini açık tutun; YouTube panelinden veya çalışma sekmesinden iptal edilebilir. Model indirmesi için ağ erişimi gerekir; hazır modelin özetleme/çeviri işlemleri dış AI sağlayıcısına gönderilmez.
+- Donanım ve API uygunluğu Chrome sürümüne/dil çiftine bağlıdır. Kullanıcının Chrome 158 ortamında Summarizer ve EN→TR Translator başarıyla denenmiştir; v1.3.0 entegrasyonunun gerçek modelle kabul testi ayrıca yapılmalıdır.
+
 ## v1.2.1 — Gemini @youtube-özet
 
 - Eski sesleyazma ayarı otomatik olarak youtube-özet adına taşınır; özel adlar korunur.
