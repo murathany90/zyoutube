@@ -1,7 +1,7 @@
 name: Extension CI
 on:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'feature/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -22,9 +22,10 @@ jobs:
       - run: npm run build:clean
       - run: test -f dist/manifest.json
       - run: node scripts/verify-content-scripts.mjs
+      - run: test -f dist/local-ai.html
       - uses: actions/upload-artifact@v4
         with:
-          name: ZYouTube-AI-v1.2.2-extension
+          name: ZYouTube-AI-v1.3.0-extension
           path: dist/
           if-no-files-found: error
       - run: npx playwright install --with-deps chromium
