@@ -20,6 +20,11 @@ export type ExtensionMessage =
   | { type: 'FETCH_CAPTION_FROM_MAIN'; requestId: string; videoId: string; track: CaptionTrackMessage; format: string }
   | { type: 'FETCH_TRANSCRIPT_PANEL'; requestId: string; videoId: string; tlang?: string; trackLang?: string }
   | { type: 'CAPTURE_NATIVE_CAPTION'; requestId: string; videoId: string; sourceLanguage: string; sourceKind?: string; targetLanguage?: string }
+  | { type: 'LOCAL_SUMMARY_LOAD'; taskId: string }
+  | { type: 'LOCAL_SUMMARY_PROGRESS'; taskId: string; message: string; progress?: number }
+  | { type: 'LOCAL_SUMMARY_HEARTBEAT'; taskId: string }
+  | { type: 'LOCAL_SUMMARY_COMPLETED'; taskId: string; result: import('../ai/types').SummaryResult }
+  | { type: 'LOCAL_SUMMARY_FAILED'; taskId: string; error: unknown }
   | { type: 'START_SUMMARY'; request: SummaryRequest }
   | { type: 'CANCEL_SUMMARY'; taskId: string }
   | { type: 'GET_SUMMARY_TASK_STATE'; videoId: string }
@@ -67,6 +72,20 @@ interface CaptionTrackMessage {
 }
 
 const summaryTaskCoordinator = new SummaryTaskCoordinator();
+const localJobKey = (id:string) => 'local_job_'+id;
+const localWorkerUrl = chrome.runtime.getURL('local-ai.html');
+interface LocalJob { request:SummaryRequest; sourceTab:number; workerTab?:number }
+async function finishLocal(state: SummaryTaskState, terminal: import('./summary-terminal-relay').SummaryTerminalMessage) {
+  const key=summaryTaskStorageKey(state.taskId);
+  const latest=(await chrome.storage.session.get(key))[key] as SummaryTaskState|undefined;
+  if(!latest||latest.terminalMessage||latest.engine!=='chrome-local') return false;
+  await relaySummaryTerminalMessage(terminal,latest,{
+    persist:(k,v)=>chrome.storage.session.set({[k]:v}),
+    deliver:(id,m)=>chrome.tabs.sendMessage(id,m).catch(()=>undefined)
+  });
+  await chrome.storage.session.remove(localJobKey(state.taskId));
+  return true;
+}
 
 async function findSummaryTaskForContext(
   tabId: number,
@@ -153,6 +172,23 @@ async function startOffscreenSummary(
 }
 
 export function setupMessageRouter() {
+  chrome.tabs.onRemoved.addListener(tabId=>{
+    void (async()=>{
+      const data=await chrome.storage.session.get(null);
+      for(const [key,value] of Object.entries(data)){
+        if(!key.startsWith('local_job_')) continue;
+        const job=value as LocalJob;
+        if(job.workerTab!==tabId&&job.sourceTab!==tabId) continue;
+        const id=job.request.taskId;
+        const state=data[summaryTaskStorageKey(id)] as SummaryTaskState|undefined;
+        if(job.sourceTab===tabId){
+          await chrome.storage.session.remove([key,summaryTaskStorageKey(id)]);
+          summaryTaskCoordinator.release(id);
+          if(job.workerTab!==undefined) await chrome.tabs.sendMessage(job.workerTab,{type:'LOCAL_SUMMARY_CANCEL',taskId:id}).catch(()=>{});
+        } else if(state) await finishLocal(state,{type:'SUMMARY_FAILED',taskId:id,videoId:state.videoId,error:{code:'REQUEST_CANCELLED',userMessage:'Yerel AI çalışma sekmesi kapatıldı.',retryable:true}});
+      }
+    })().catch(console.error);
+  });
   chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
     if ((message as any).type === 'ACTIVATE_CURRENT_TAB') {
       try {
@@ -175,9 +211,9 @@ export function setupMessageRouter() {
     if (message.type === 'GET_SUMMARY_PREFERENCES' || message.type === 'SET_SUMMARY_PREFERENCE') {
       if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !sender.tab?.id) { sendResponse({ success: false }); return true; }
       if (message.type === 'GET_SUMMARY_PREFERENCES') {
-        AISettingsService.getSettings().then(s => sendResponse({ success: true, defaultEngine: s.defaultEngine === 'chrome-local' ? 'gemini-gem' : s.defaultEngine, defaultLength: s.defaultLength, defaultLanguage: s.defaultLanguage })).catch(() => sendResponse({ success: false }));
+        AISettingsService.getSettings().then(s => sendResponse({ success: true, defaultEngine: s.defaultEngine, defaultLength: s.defaultLength, defaultLanguage: s.defaultLanguage })).catch(() => sendResponse({ success: false }));
       } else {
-        const allowed = { defaultEngine: ['gemini-gem','openai-compatible'], defaultLength: ['short','standard','detailed'], defaultLanguage: ['tr','en','tr-en'] };
+        const allowed = { defaultEngine: ['gemini-gem','openai-compatible','chrome-local'], defaultLength: ['short','standard','detailed'], defaultLanguage: ['tr','en','tr-en'] };
         if (!Object.prototype.hasOwnProperty.call(allowed, message.key) || !allowed[message.key].includes(message.value)) { sendResponse({ success: false }); return true; }
         AISettingsService.patchSummaryPreference(message.key, message.value).then(() => sendResponse({ success: true })).catch(() => sendResponse({ success: false }));
       }
@@ -190,6 +226,32 @@ export function setupMessageRouter() {
     }
     if (message.type === 'GET_GEM_SETTINGS') {
       GemSettingsService.getGemSettings().then(s => sendResponse(s)).catch(() => sendResponse(null));
+      return true;
+    }
+
+    // Local worker messages: extension page and owning tab only.
+    if (message.type === 'LOCAL_SUMMARY_LOAD' || message.type === 'LOCAL_SUMMARY_PROGRESS' ||
+        message.type === 'LOCAL_SUMMARY_HEARTBEAT' || message.type === 'LOCAL_SUMMARY_COMPLETED' ||
+        message.type === 'LOCAL_SUMMARY_FAILED') {
+      void (async()=>{
+        if(sender.id!==chrome.runtime.id||!sender.url||sender.url.split('?')[0]!==localWorkerUrl||sender.tab?.id===undefined) return {success:false};
+        const key=localJobKey(message.taskId), stateKey=summaryTaskStorageKey(message.taskId);
+        const data=await chrome.storage.session.get([key,stateKey]);
+        const job=data[key] as LocalJob|undefined, state=data[stateKey] as SummaryTaskState|undefined;
+        if(!job||!state||state.terminalMessage||state.engine!=='chrome-local'||job.workerTab!==sender.tab.id) return {success:false};
+        if(message.type==='LOCAL_SUMMARY_LOAD') return {success:true,request:job.request,sourceTab:job.sourceTab};
+        if(message.type==='LOCAL_SUMMARY_HEARTBEAT'||message.type==='LOCAL_SUMMARY_PROGRESS'){
+          await chrome.tabs.sendMessage(state.tabId,message.type==='LOCAL_SUMMARY_HEARTBEAT'?
+            {type:'API_SUMMARY_HEARTBEAT',taskId:state.taskId,videoId:state.videoId}:
+            {type:'SUMMARY_PROGRESS',taskId:state.taskId,videoId:state.videoId,status:'summarizing',message:message.message,progress:message.progress}).catch(()=>{});
+          return {success:true};
+        }
+        if(message.type==='LOCAL_SUMMARY_COMPLETED'){
+          if(message.result?.taskId!==state.taskId||message.result.videoId!==state.videoId||message.result.providerId!=='chrome-local') return {success:false};
+          return {success:await finishLocal(state,{type:'SUMMARY_COMPLETED',taskId:state.taskId,videoId:state.videoId,result:message.result})};
+        }
+        return {success:await finishLocal(state,{type:'SUMMARY_FAILED',taskId:state.taskId,videoId:state.videoId,error:message.error})};
+      })().then(sendResponse).catch(()=>sendResponse({success:false}));
       return true;
     }
 
@@ -237,6 +299,18 @@ export function setupMessageRouter() {
 
         const taskState = createSummaryTaskState(request, tabId);
         await persistSummaryTaskState(taskState);
+
+        if (request.engine === 'chrome-local') {
+          const key=localJobKey(request.taskId);
+          await chrome.storage.session.set({[key]:{request,sourceTab:tabId} satisfies LocalJob});
+          try {
+            const worker=await chrome.tabs.create({url:localWorkerUrl+'?task='+encodeURIComponent(request.taskId),active:true});
+            if(worker.id===undefined) throw new Error('Yerel çalışma sekmesi oluşturulamadı.');
+            await chrome.storage.session.set({[key]:{request,sourceTab:tabId,workerTab:worker.id} satisfies LocalJob});
+            sendResponse({success:true,taskId:request.taskId,accepted:true});
+          } catch(e) {await chrome.storage.session.remove(key);throw e;}
+          return;
+        }
 
         if (request.engine === 'openai-compatible') {
           await startOffscreenSummary(request);
@@ -394,6 +468,12 @@ export function setupMessageRouter() {
           | SummaryTaskState
           | undefined;
         if (!taskState || taskState.tabId !== sender.tab?.id) { sendResponse({ success: false, error: 'Task ownership mismatch' }); return; }
+        if (taskState.engine === 'chrome-local') {
+          const key=localJobKey(taskId);
+          const job=(await chrome.storage.session.get(key))[key] as LocalJob|undefined;
+          await chrome.storage.session.remove(key);
+          if(job?.workerTab!==undefined) await chrome.tabs.sendMessage(job.workerTab,{type:'LOCAL_SUMMARY_CANCEL',taskId}).catch(()=>{});
+        }
         if (taskState.engine === 'openai-compatible') {
           chrome.runtime.sendMessage({
             type: 'API_SUMMARY_CANCEL',
