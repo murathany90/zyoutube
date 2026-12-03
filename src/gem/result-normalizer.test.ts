@@ -38,6 +38,10 @@ describe('normalizeGeminiSummary', () => {
     expect(result.summary.en).toBe('English content');
   });
 
+  it('does not duplicate an unsplit bilingual response',()=>{
+    const result=normalizeGeminiSummary('Türkçe içerik',{taskId:'t',videoId:'v',outputLanguage:'tr-en',summaryLength:'standard'});
+    expect(result.summary.tr).toBe('Türkçe içerik');expect(result.summary.en).toBeUndefined();expect(result.warnings.length).toBeGreaterThan(0);
+  });
   it('rejects an empty Gemini response', () => {
     expect(() => normalizeGeminiSummary('  \n ', {
       ...metadata,

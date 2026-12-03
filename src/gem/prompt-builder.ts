@@ -13,6 +13,7 @@ export interface GemPromptOptions {
   summaryLength: 'short' | 'standard' | 'detailed';
   outputLanguage: 'tr' | 'en' | 'tr-en';
   customInstructions?: string;
+  durationMs?: number | null;
 }
 
 export class GemPromptBuilder {
@@ -43,6 +44,7 @@ export class GemPromptBuilder {
 - Başlık: ${options.videoTitle}
 ${options.channelName ? `- Kanal: ${options.channelName}` : ''}
 - URL: ${options.videoUrl}
+- Süre: ${options.durationMs!=null?this.formatTime(options.durationMs):'Bilinmiyor'}
 - Altyazı Dili: ${options.languageCode}
 - Altyazı Türü: ${options.sourceType}
 

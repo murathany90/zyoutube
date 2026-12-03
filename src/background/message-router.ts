@@ -499,7 +499,7 @@ export function setupMessageRouter() {
           const taskState = data[summaryTaskStorageKey(message.taskId)] as
             | SummaryTaskState
             | undefined;
-          if (!taskState || taskState.videoId !== message.videoId) return;
+          if (!taskState || taskState.videoId !== message.videoId || taskState.terminalMessage || sender.id!==chrome.runtime.id || !sender.url?.startsWith('https://gemini.google.com/')) return;
           return chrome.tabs.sendMessage(taskState.tabId, {
             type: 'GEMINI_PROGRESS',
             taskId: message.taskId,

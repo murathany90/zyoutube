@@ -343,9 +343,7 @@ const Popup = () => {
               <Toggle label="Arka planda açmayı dene" checked={gemSettings.tryBackgroundTab} onChange={v => saveGem({ ...gemSettings, tryBackgroundTab: v })} />
               <Toggle label="Başarısızsa görünür sekmede aç" checked={gemSettings.fallbackToVisibleTab} onChange={v => saveGem({ ...gemSettings, fallbackToVisibleTab: v })} />
               <Toggle label="İşlem bitince otomatik kapat" checked={gemSettings.autoCloseTab} onChange={v => saveGem({ ...gemSettings, autoCloseTab: v })} />
-              <Toggle label="Her videoda yeni sohbet başlat" checked={gemSettings.newChatPerVideo} onChange={v => saveGem({ ...gemSettings, newChatPerVideo: v })} />
               <Toggle label="Transkripti panoya da kopyala" checked={gemSettings.copyToClipboard} onChange={v => saveGem({ ...gemSettings, copyToClipboard: v })} />
-              <Toggle label="Uzun transkriptte parçalara ayır" checked={gemSettings.chunkLongTranscripts} onChange={v => saveGem({ ...gemSettings, chunkLongTranscripts: v })} />
               <div style={{ marginTop: '10px' }}>
                 <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Gemini yanıt zaman aşımı (ms)</label>
                 <input type="number" style={inputStyle}

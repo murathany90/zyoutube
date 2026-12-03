@@ -620,6 +620,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
           </div>
         )}
 
+        {result.warnings?.map((w,i)=><p key={i} style={{fontSize:11,color:'var(--zy-text-muted,#6b7280)'}}>{w.tr||w.en}</p>)}
         {/* Meta bilgi */}
         <div style={{ fontSize: '11px', color: 'var(--zy-text-muted, #9ca3af)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--zy-border, #e5e7eb)', paddingTop: '8px' }}>
           <span>Motor: {engineLabels[result.providerId as SummaryEngine] || 'Eski kayıt'}</span>

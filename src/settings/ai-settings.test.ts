@@ -16,6 +16,12 @@ describe('AISettingsService correction compatibility migration', () => {
     expect(remove).toHaveBeenCalledWith('ai_key_session_openai-compatible');
   });
 
+  it('migrates removed local engine without deleting API configuration',async()=>{
+    const set=vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('chrome',{storage:{local:{get:vi.fn().mockResolvedValue({ai_summary_settings:{defaultEngine:'chrome-local',providers:{'chrome-local':{id:'chrome-local'},'openai-compatible':{id:'openai-compatible',apiKey:'test',model:'my-model'}}}}),set},session:{get:vi.fn().mockResolvedValue({})}}});
+    const result=await AISettingsService.getSettings();
+    expect(result.defaultEngine).toBe('gemini-gem');expect(result.providers['chrome-local']).toBeUndefined();expect(result.providers['openai-compatible'].model).toBe('my-model');expect(set).toHaveBeenCalled();
+  });
   it('eski aşırı token limitini düşürür ve streaming tercihini korur', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('chrome', {

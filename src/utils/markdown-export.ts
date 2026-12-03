@@ -22,7 +22,7 @@ export function summaryMarkdown(result:SummaryResult):string {
 export function buildMarkdown(kind:ExportKind,d:ExportData):string{
  const meta=['# '+d.title,'- Video ID: '+d.videoId,'- URL: '+d.url,'- Kanal: '+(d.channelName||'Bilinmiyor'),'- Süre: '+(d.durationMs!=null?GemPromptBuilder.formatTime(d.durationMs):'Bilinmiyor'),'- Transkript dili: '+(d.languageCode||'unknown'),'- Kaynak: '+(d.sourceType||'unknown'),'- Kalite: '+(d.quality||'Bilinmiyor'),'- Segment: '+d.segments.length,'- Dışa aktarma: '+new Date().toISOString()].join('\n');
  const transcript=d.segments.map(s=>'['+GemPromptBuilder.formatTime(s.startTimeMs)+'] '+(s.cleanText||s.text)+(s.secondaryText?'\n  '+s.secondaryText:'')).join('\n');
- const prompt=()=>GemPromptBuilder.buildPrompt(d.segments,{videoTitle:d.title,videoUrl:d.url,channelName:d.channelName,languageCode:d.languageCode||'unknown',sourceType:d.sourceType||'unknown',summaryLength:d.length,outputLanguage:d.outputLanguage,customInstructions:d.customInstructions});
+ const prompt=()=>GemPromptBuilder.buildPrompt(d.segments,{videoTitle:d.title,videoUrl:d.url,channelName:d.channelName,languageCode:d.languageCode||'unknown',sourceType:d.sourceType||'unknown',durationMs:d.durationMs,summaryLength:d.length,outputLanguage:d.outputLanguage,customInstructions:d.customInstructions});
  if(kind==='ozet'){if(!d.summary)throw new Error('Henüz özet yok.');return meta+'\n\n'+summaryMarkdown(d.summary);}
  if(!d.segments.length)throw new Error('Transkript bulunamadı.');
  if(kind==='transkript')return meta+'\n\n## Transkript\n\n'+transcript;

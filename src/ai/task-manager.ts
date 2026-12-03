@@ -118,9 +118,6 @@ export class AITaskManager {
             segments: limitedSegments
           }
         };
-      } else if (engine === 'chrome-local') {
-        // ─── Placeholder for chrome-local existing behavior ───
-        // Not currently implemented, relies on missing provider error
       }
 
       // Cache Kontrolü

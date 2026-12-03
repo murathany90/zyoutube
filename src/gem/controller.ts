@@ -139,7 +139,8 @@ export class GemController {
       this.runningTabTasks.set(request.taskId, tabResult.tabId);
       // 6. Sekme yüklenmesini bekle
       this.emitStatus(request.taskId, 'gem_page_opened', 'Gemini sayfası hazırlanıyor...');
-      const loaded = await GemTabManager.waitForTabLoad(tabResult.tabId, 20000);
+      const readyPing=await chrome.tabs.sendMessage(tabResult.tabId,{type:'GEM_AUTOMATION_PING'}).catch(()=>null);
+      const loaded = readyPing?.success || await GemTabManager.waitForTabLoad(tabResult.tabId, 20000);
       if (!loaded) {
         this.emitStatus(request.taskId, 'automation_failed', 'Gem sayfası yüklenemedi.');
         return this.fallback(request.taskId, prompt, gemSettings, tabResult.tabId);
@@ -151,9 +152,9 @@ export class GemController {
       if (controller.signal.aborted) throw new Error('AbortError');
 
       // Content script inject kontrolü (Ping ile)
-      let isScriptInjected = false;
+      let isScriptInjected = Boolean(readyPing?.success);
       try {
-        const pingResponse = await chrome.tabs.sendMessage(tabResult.tabId, { type: 'GEM_AUTOMATION_PING' });
+        const pingResponse = isScriptInjected ? readyPing : await chrome.tabs.sendMessage(tabResult.tabId, { type: 'GEM_AUTOMATION_PING' });
         if (pingResponse && pingResponse.success) {
           isScriptInjected = true;
         }
@@ -176,6 +177,17 @@ export class GemController {
         }
       }
 
+      // An unrelated/legacy draft must never be erased. Use one clean tab instead.
+      const composer=await chrome.tabs.sendMessage(tabResult.tabId,{type:'GEM_COMPOSER_STATUS',skillName:gemSettings.skillName||'youtube-özet',prompt}).catch(()=>null);
+      if(composer?.uncertain)return {success:false,fallbackUsed:true,status:'user_action_needed',fallbackMessage:'Önceki gönderimin sonucu belirsiz; Gemini sohbetini kontrol edin.'};
+      if(composer?.blocked||composer?.busy){
+        this.emitStatus(request.taskId,'gem_page_opened','Mevcut Gemini taslağı korunuyor; temiz sohbet açılıyor...');
+        const fresh=await chrome.tabs.create({url:'https://gemini.google.com/app',active:true});
+        if(fresh.id===undefined)throw new Error('Gemini sekmesi açılamadı.');
+        tabResult={tabId:fresh.id,isNew:true};
+        this.runningTabTasks.set(request.taskId,fresh.id);
+        if(!await GemTabManager.waitForTabLoad(fresh.id,20000))return this.fallback(request.taskId,prompt,gemSettings,fresh.id);
+      }
       // 7. Content script ile otomasyon
       this.emitStatus(request.taskId, 'sending_message', 'Prompt gönderiliyor...');
 

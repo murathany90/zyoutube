@@ -361,6 +361,12 @@ function registerGeminiMessageListener() {
     sendResponse({ success: true });
     return true;
   }
+  if(message.type==='GEM_COMPOSER_STATUS'&&sender.id===chrome.runtime.id){
+    const input=findPromptInput();const name=String(message.skillName||'youtube-özet');const prompt=String(message.prompt||'');
+    const blocked=Boolean(input&&((draftText(input)&&!canResumeDraft(input,name,prompt)&&!samePrompt(draftText(input),prompt))||(input.querySelector('[data-at-mention-chip="true"]')&&!selectedSkill(input,name))));
+    sendResponse({success:true,blocked,busy:Boolean(activeSkillTask||isStreamingActive()),uncertain:Boolean(uncertainSubmission&&uncertainSubmission.prompt===prompt),ready:Boolean(input)});
+    return true;
+  }
   if (message.type !== 'GEM_AUTOMATE') return;
 
   // Güvenlik: Yalnızca eklentinin kendi mesajlarını kabul et
@@ -383,7 +389,7 @@ function registerGeminiMessageListener() {
     return;
   }
 
-  if(uncertainSubmission?.videoId===message.videoId&&uncertainSubmission.prompt===message.prompt){sendResponse({success:false,error:'Önceki gönderimin sonucu belirsiz. Gemini sohbetini kontrol edin; yinelenen gönderim engellendi.'});return;}
+  if(uncertainSubmission && uncertainSubmission.videoId===message.videoId&&uncertainSubmission.prompt===message.prompt){sendResponse({success:false,error:'Önceki gönderimin sonucu belirsiz. Gemini sohbetini kontrol edin; yinelenen gönderim engellendi.'});return;}
   if (activeSkillTask) { sendResponse({ success: false, error: 'Gemini sekmesinde başka bir görev çalışıyor.' }); return; }
   activeSkillTask = { taskId: message.taskId, cancelled: false, submitted: false };
   // Asenkron otomasyon
