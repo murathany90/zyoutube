@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Chrome built-in AI: real local summaries and translation, optional Prompt API extraction, model management and benchmark page.
+- Measured input quota with recursive splitting, source time ranges, bilingual output and optional cache.
+- Extension-document jobs with cancellation, heartbeat and terminal relay. Gemini Skill and OpenAI-compatible routes retained.
+- English proofreader diagnostic; full local transcript correction remains a separate feature.
+
+
 ## 1.2.2
 
 - Accept equivalent rich-text Markdown formatting created by Gemini Quill while retaining full transcript verification.
