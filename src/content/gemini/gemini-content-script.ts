@@ -403,6 +403,7 @@ function registerGeminiMessageListener() {
       input = await ensureSkill(input, skillName, message.prompt);
       if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
       const baseline = captureResponseState();
+      const userCountBefore=document.querySelectorAll('user-query,[data-message-author-role="user"]').length;
       // Foreground activation BEFORE insertion, even for an already-selected chip.
       await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
       if (!document.hasFocus()) await new Promise(r => setTimeout(r, 150));
@@ -448,7 +449,7 @@ function registerGeminiMessageListener() {
           const editor = findPromptInput();
           const current = captureResponseState();
           if (isStreamingActive() || current.modelTurnCount > baseline.modelTurnCount ||
-              (editor && !draftText(editor) && document.querySelector('user-query:last-of-type, [data-message-author-role="user"]')))) {
+              (editor && !draftText(editor) && document.querySelectorAll('user-query,[data-message-author-role="user"]').length>userCountBefore)) {
             acknowledged = true;
             break;
           }

@@ -171,8 +171,7 @@ describe('AISettingsService correction compatibility migration', () => {
         'openai-compatible': {
           id: 'openai-compatible',
           isSessionStorage: false
-        },
-        'chrome-local': { id: 'chrome-local' }
+        }
       }
     })).resolves.toBeUndefined();
     expect(consoleError).not.toHaveBeenCalled();

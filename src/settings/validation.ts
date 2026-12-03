@@ -5,7 +5,7 @@ export class ConfigValidator {
   static validate(config: AIProviderConfig): ProviderValidationResult {
     const errors: string[] = [];
 
-    if (!config.apiKey && config.id !== 'chrome-local') {
+    if (!config.apiKey) {
       errors.push('API anahtarı eksik.');
     }
 

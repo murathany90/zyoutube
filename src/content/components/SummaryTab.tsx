@@ -1,3 +1,5 @@
+import {buildMarkdown, downloadText, type ExportKind, type ExportData} from '../../utils/markdown-export';
+import {HistoryService} from '../../settings/history';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { SummaryResult, AITaskStatus, SummaryRequest } from '../../ai/types';
 import { YouTubeTranscriptProvider } from '../../transcript/youtube-provider';
@@ -21,12 +23,21 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   const activeTaskIdRef = useRef<string | null>(null);
   const watchdogTimerRef = useRef<number | null>(null);
   const absoluteTimeoutRef = useRef<number | null>(null);
+  const [exportOpen,setExportOpen]=useState(false);
+  const [exportBusy,setExportBusy]=useState(false);
+  const [exportError,setExportError]=useState('');
+  const [customInstructions,setCustomInstructions]=useState('');
+  const [promptOpen,setPromptOpen]=useState(false);
+  const [savedAvailable,setSavedAvailable]=useState(false);
+  const transcriptSnapshot=useRef<TranscriptResult|null>(null);
+  const sourceVideoRef=useRef(videoId);sourceVideoRef.current=videoId;
+  const starting=useRef(false);
   const [currentTranscript, setCurrentTranscript] = useState<TranscriptSegment[] | null>(null);
   const currentTranscriptRef = useRef<TranscriptSegment[] | null>(null);
 
   useEffect(() => {
-    currentTranscriptRef.current = currentTranscript;
-  }, [currentTranscript]);
+    currentTranscriptRef.current = currentTranscript || externalTranscript?.segments || null;
+  }, [currentTranscript,externalTranscript]);
 
   const completeSummary = useCallback((summaryResult: SummaryResult) => {
     setResult(summaryResult);
@@ -49,7 +60,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         'Özet tamamlandı fakat geçmişe kaydedilemedi. Sonuç bu ekranda korunuyor.'
       );
     });
-  }, [externalTranscript, videoId, title, url]);
+  }, [videoId, title, url]);
 
   const clearTimers = () => {
     if (watchdogTimerRef.current) {
@@ -121,9 +132,12 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
     setTaskId(null);
     activeTaskIdRef.current = null;
     setCurrentTranscript(null);
+    transcriptSnapshot.current=null;starting.current=false;setSavedAvailable(false);
+    void HistoryService.getSummaryByVideoId(videoId).then(s=>{if(sourceVideoRef.current===videoId)setSavedAvailable(!!s?.summary);});
 
     // Reconnect to an active task or replay a durable terminal result.
     sendRuntimeMessage({ type: 'GET_SUMMARY_TASK_STATE', videoId }).then(res => {
+       if (sourceVideoRef.current!==videoId) return;
        if (res?.success && res.task) {
           activeEngineRef.current=res.task.engine || 'gemini-gem';
           setTaskId(res.task.taskId);
@@ -152,12 +166,12 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
           startAbsoluteTimer();
        }
     }).catch(console.error);
-  }, [videoId, completeSummary]);
+  }, [videoId]);
 
   // İlerleme ve sonuç dinleyicisi
   useEffect(() => {
     const listener = (message: any) => {
-      if (!activeTaskIdRef.current || message.taskId !== activeTaskIdRef.current) return;
+      if (!activeTaskIdRef.current || message.taskId !== activeTaskIdRef.current || (message.videoId && message.videoId!==videoId)) return;
       if (message.type === 'SUMMARY_PROGRESS') {
         setStatus(message.status);
         if (message.message) setProgressMessage(message.message);
@@ -191,6 +205,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   }, [videoId, completeSummary]);
 
   const startSummary = async () => {
+    if(starting.current||isProcessing)return;starting.current=true;
     try {
       setIsProcessing(true);
       setError(null);
@@ -199,17 +214,18 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       activeEngineRef.current=selectedEngine;
       setProgressMessage('Transkript çekiliyor...');
 
-      let requestTranscript: any = null;
+      let requestTranscript: SummaryRequest['transcript'];
       
-      if (externalTranscript && externalTranscript.segments && externalTranscript.segments.length > 0) {
+      const existing=externalTranscript?.videoId===videoId&&externalTranscript.segments.length?externalTranscript:transcriptSnapshot.current?.videoId===videoId?transcriptSnapshot.current:null;
+      if (existing && existing.segments.length > 0) {
         requestTranscript = {
-          languageCode: externalTranscript.selectedTrack?.languageCode || 'tr',
-          sourceType: externalTranscript.selectedTrack?.sourceType || 'unknown',
-          qualityLevel: externalTranscript.quality?.level || 'medium',
-          qualityReasons: externalTranscript.quality?.reasons || [],
-          segments: externalTranscript.segments,
+          languageCode: existing.selectedTrack?.languageCode || 'tr',
+          sourceType: existing.selectedTrack?.sourceType || 'unknown',
+          qualityLevel: existing.quality?.level || 'medium',
+          qualityReasons: existing.quality?.reasons || [],
+          segments: existing.segments,
         };
-        setCurrentTranscript(externalTranscript.segments);
+        transcriptSnapshot.current=existing;currentTranscriptRef.current=existing.segments;setCurrentTranscript(existing.segments);
       } else {
         const provider = new YouTubeTranscriptProvider();
         const tracks = await provider.getAvailableTracks(videoId);
@@ -220,7 +236,10 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         if (!track) track = tracks.find(t => t.sourceType === 'manual');
         if (!track) track = tracks[0];
         
+        if(!track)throw new Error('Transkript kaynağı bulunamadı.');
         const transcriptResult = await provider.fetchTranscript(videoId, track);
+        if(sourceVideoRef.current!==videoId) return;
+        transcriptSnapshot.current=transcriptResult;currentTranscriptRef.current=transcriptResult.segments;
         requestTranscript = {
           languageCode: track?.languageCode || 'tr',
           sourceType: track?.sourceType || 'unknown',
@@ -231,6 +250,8 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         setCurrentTranscript(transcriptResult.segments);
       }
 
+      if(sourceVideoRef.current!==videoId)return;
+      if(!requestTranscript.segments.length)throw new Error('Transkript boş.');
       const request: SummaryRequest = {
         taskId: `task_${crypto.randomUUID()}`,
         video: { videoId, title, url },
@@ -243,6 +264,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
           includeActionItems: true,
         },
         engine: selectedEngine,
+        customInstructions:customInstructions.trim()||undefined,
       };
 
       setTaskId(request.taskId);
@@ -252,7 +274,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       const startResponse = await sendRuntimeMessage({
         type: 'START_SUMMARY',
         request,
-      });
+      }, {timeoutMs:15000});
 
       if (!startResponse?.success) {
         throw new Error(startResponse?.error || 'Özet görevi başlatılamadı.');
@@ -275,7 +297,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       setError(msg);
       setIsProcessing(false);
       setStatus('failed');
-    }
+    } finally {starting.current=false;}
   };
 
   const cancelSummary = () => {
@@ -316,7 +338,38 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
     await sendRuntimeMessage({ type: 'SET_SUMMARY_PREFERENCE', key: 'defaultLanguage', value: val }).catch(console.error);
   };
 
-  const renderSelectors = () => (
+  const getExportData=async(kind:ExportKind):Promise<ExportData>=>{
+    let snapshot=externalTranscript?.videoId===videoId&&externalTranscript.segments.length?externalTranscript:transcriptSnapshot.current;
+    const saved=await HistoryService.getSummaryByVideoId(videoId);
+    let segments=snapshot?.segments||currentTranscriptRef.current||saved?.transcript||[];
+    if(!segments.length&&kind!=='ozet'){
+      const provider=new YouTubeTranscriptProvider();const tracks=await provider.getAvailableTracks(videoId);
+      const track=tracks.find(t=>t.sourceType==='manual')||tracks[0];if(!track)throw new Error('Transkript bulunamadı.');
+      snapshot=await provider.fetchTranscript(videoId,track);segments=snapshot.segments;
+      if(sourceVideoRef.current===videoId)transcriptSnapshot.current=snapshot;
+    }
+    if(sourceVideoRef.current!==videoId)throw new Error('Video değişti.');
+    return {videoId,title,url,channelName:document.querySelector('#owner #channel-name')?.textContent?.trim(),durationMs:snapshot?.videoDurationMs,segments,languageCode:snapshot?.selectedTrack?.languageCode||saved?.transcriptLanguageCode||segments[0]?.languageCode,sourceType:snapshot?.selectedTrack?.sourceType||saved?.transcriptSourceType,quality:snapshot?.quality?.level,summary:result||saved?.summary,length:selectedLength,outputLanguage:selectedLanguage,customInstructions};
+  };
+  const exportMd=async(kind:ExportKind)=>{
+    if(exportBusy)return;setExportBusy(true);setExportError('');
+    try{downloadText(videoId+'_'+kind+'.md',buildMarkdown(kind,await getExportData(kind)));}catch(e){setExportError((e as Error).message);}finally{setExportBusy(false);}
+  };
+  const renderExports=()=> <div style={{position:'relative',display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',marginBottom:8}}>
+    <button aria-label="Markdown indir" title="Markdown indir" onClick={()=>setExportOpen(v=>!v)} style={{background:'none',color:'var(--zy-text,#111827)',border:'1px solid var(--zy-border,#ddd)',borderRadius:6,padding:5,cursor:'pointer'}}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
+    <button onClick={()=>setPromptOpen(v=>!v)} style={{fontSize:11}}>Prompt</button>
+    {savedAvailable&&!isProcessing&&<button onClick={()=>void HistoryService.getSummaryByVideoId(videoId).then(s=>{if(s?.summary&&sourceVideoRef.current===videoId){setResult(s.summary);setError(null);setStatus('completed');}})} style={{fontSize:11}}>Kayıtlı özet</button>}
+    <button title="Gemini sekmesine git" onClick={()=>void sendRuntimeMessage({type:'OPEN_GEMINI_TAB'})} style={{fontSize:11}}>Gemini ↗</button>
+    <button title="Tanılama JSON" onClick={()=>downloadText(videoId+'_diagnostic.json',JSON.stringify({version:chrome.runtime.getManifest().version,videoId,status,engine:selectedEngine,taskId,progressPercent,segmentCount:currentTranscriptRef.current?.length||0,errorCode:error?'SUMMARY_FAILED':null},null,2),'application/json')} style={{fontSize:11}}>Tanılama</button>
+    {exportOpen&&<div style={{width:'100%',display:'grid',gap:5,padding:8,border:'1px solid var(--zy-border,#ddd)',borderRadius:6}}>
+      {([['transkript','Transkript indir'],['ozet','Video özeti indir'],['ai_prompt','AI analiz paketi indir'],['tam_icerik','Tam içerik indir']] as const).map(([kind,label])=><button key={kind} disabled={exportBusy||(kind==='ozet'&&!result&&!savedAvailable)} onClick={()=>void exportMd(kind)}>{label} · .md</button>)}
+      <div style={{display:'flex',flexWrap:'wrap',gap:5}}>{[['ChatGPT','https://chatgpt.com'],['Claude','https://claude.ai'],['Gemini','https://gemini.google.com/app'],['NotebookLM','https://notebooklm.google.com'],['DeepSeek','https://chat.deepseek.com']].map(([label,href])=><a key={label} href={href} target="_blank" rel="noopener noreferrer" style={{color:'var(--zy-text,#111827)',fontSize:11}}>{label} ↗</a>)}</div>
+    </div>}
+    {promptOpen&&<textarea value={customInstructions} onChange={e=>setCustomInstructions(e.target.value)} placeholder="Ek analiz talimatı (isteğe bağlı)" disabled={isProcessing} maxLength={8000} style={{width:'100%',minHeight:65,background:'var(--zy-card-bg,#fff)',color:'var(--zy-text,#111827)'}}/>}
+    {exportError&&<p style={{fontSize:11}}>{exportError}</p>}
+  </div>;
+  const renderSelectors = () => (<>
+    {renderExports()}
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
       <div>
         <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '3px', color: 'var(--zy-text-muted, #6b7280)' }}>Motor</label>
@@ -347,7 +400,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
           <option value="tr-en">Türkçe + English</option>
         </select>
       </div>
-    </div>
+    </div></>
   );
 
   // ─── İlk ekran: motor seçimi ve başlatma ───
@@ -412,7 +465,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   if (status === 'cancelled') {
     return (
       <div style={{ padding: '12px', fontSize: '13px', color: 'var(--zy-text-muted, #6b7280)' }}>
-        <p>İşlem kullanıcı tarafından iptal edildi.</p>
+        {renderExports()}<p>İşlem kullanıcı tarafından iptal edildi.</p>
         <button onClick={startSummary}
           style={{ marginTop: '8px', padding: '5px 12px', fontSize: '12px', backgroundColor: 'var(--zy-item-bg, #f3f4f6)', border: 'none', borderRadius: '4px', fontWeight: 600, cursor: 'pointer' }}
         >Tekrar Dene</button>
@@ -522,7 +575,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
               }}
               dangerouslySetInnerHTML={{ 
                 __html: renderSimpleMarkdown((() => {
-                  let rawText = (isDual || hasTr) ? (result.summary.tr || '') : (result.summary.en || '');
+                  let rawText = [result.summary.tr,result.summary.en].filter(Boolean).join('\n\n');
                   
                   // Sekmelere göre parçalama (Bitişik başlıkları da ayrıştırarak düzgün markdown H3'e çeviririz)
                   const getSection = (startMarker: string, endMarkers: string[]) => {

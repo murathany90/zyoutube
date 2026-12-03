@@ -1,3 +1,7 @@
+## v1.4.0 — Gemini Skill ve Markdown
+
+Yerel AI motoru kaldırıldı; geçmiş kayıtlar korunur. Gemini Skill ve API motorları aktiftir. Özet ekranındaki indirme menüsü transkript, özet, AI prompt ve tam içerik MD dosyalarını üretir. Güncel Skill talimatı: docs/youtube-ozet-skill.md. Gemini aktarımı doğrulanan prefix üzerinden devam edebilir; eski kullanıcı taslakları korunur. Canlı kabul ayrıca gerekir.
+
 ## v1.3.0 — Chrome Yerel AI
 
 - Özet motoru olarak Yerel AI (Gemini Nano) seçilebilir; mevcut Gemini Skill ve API motorları korunur.

@@ -20,6 +20,7 @@ export type ExtensionMessage =
   | { type: 'FETCH_CAPTION_FROM_MAIN'; requestId: string; videoId: string; track: CaptionTrackMessage; format: string }
   | { type: 'FETCH_TRANSCRIPT_PANEL'; requestId: string; videoId: string; tlang?: string; trackLang?: string }
   | { type: 'CAPTURE_NATIVE_CAPTION'; requestId: string; videoId: string; sourceLanguage: string; sourceKind?: string; targetLanguage?: string }
+  | { type: 'OPEN_GEMINI_TAB' }
   | { type: 'START_SUMMARY'; request: SummaryRequest }
   | { type: 'CANCEL_SUMMARY'; taskId: string }
   | { type: 'GET_SUMMARY_TASK_STATE'; videoId: string }
@@ -192,12 +193,21 @@ export function setupMessageRouter() {
       return true;
     }
 
+    if(message.type==='OPEN_GEMINI_TAB'){
+      if(sender.id!==chrome.runtime.id||!sender.tab?.id){sendResponse({success:false});return true;}
+      void chrome.tabs.query({url:'https://gemini.google.com/*'}).then(async tabs=>{
+        const t=tabs.find(x=>x.url==='https://gemini.google.com/app')||tabs[0];
+        if(t?.id!==undefined){await chrome.tabs.update(t.id,{active:true});await chrome.windows.update(t.windowId,{focused:true});}
+        else await chrome.tabs.create({url:'https://gemini.google.com/app',active:true});
+        sendResponse({success:true});
+      }).catch(()=>sendResponse({success:false}));return true;
+    }
     // 3. START_SUMMARY - requires tab context
     if (message.type === 'START_SUMMARY') {
       const { request } = message;
       const tabId = sender.tab?.id;
-      if (!tabId) {
-        sendResponse({ success: false, error: 'No tab context for START_SUMMARY' });
+      if (!tabId || (request.engine && !['gemini-gem','openai-compatible'].includes(request.engine))) {
+        sendResponse({ success: false, error: 'Geçersiz özet motoru veya sekme.' });
         return true;
       }
 

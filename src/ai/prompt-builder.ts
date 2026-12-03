@@ -22,6 +22,7 @@ KURALLAR:
 5. Zaman damgalarını yalnızca transkriptte verilen HH:MM:SS veya MM:SS biçiminde kullan. Milisaniye, ham sayı veya yeni zaman damgası üretme.
 ${langInstructions}
 ${lengthInstructions}
+${request.customInstructions ? 'Ek analiz talimatı: '+request.customInstructions : ''}
 5. Zaman damgalarını şu biçimde ekle: ▶ \`[ZAMAN]\` AÇIKLAMA.
 
 ÇIKTI ŞABLONU:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Remove active Chrome local AI engine, migrate legacy preferences and retain history.
+- Recover known partial Gemini drafts, use production manifest injection and remove fixed startup delays.
+- Markdown export, external AI links, prompt customization, saved summary access and diagnostic metadata.
+- Updated Skill instructions and bilingual handling. Live acceptance pending.
+
+
 ## 1.3.0
 
 - Chrome built-in AI: real local summaries and translation, optional Prompt API extraction, model management and benchmark page.
