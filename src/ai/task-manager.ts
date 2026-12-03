@@ -198,6 +198,7 @@ export class AITaskManager {
       sourceType: request.transcript.sourceType,
       summaryLength: request.options.length,
       outputLanguage: request.options.outputLanguage,
+      customInstructions: request.customInstructions,
     });
 
     if (gemResult.success && gemResult.response) {

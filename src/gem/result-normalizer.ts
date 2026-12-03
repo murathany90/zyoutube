@@ -48,7 +48,7 @@ export function normalizeGeminiSummary(
     ? { tr: text }
     : metadata.outputLanguage === 'en'
       ? { en: text }
-      : splitBilingualMarkdown(text) || { tr: text, en: text };
+      : splitBilingualMarkdown(text) || (/[çğıöşüİ]/i.test(text) ? { tr: text } : { en: text });
 
   return {
     schemaVersion: 1,
@@ -64,7 +64,7 @@ export function normalizeGeminiSummary(
     sections: [],
     actionItems: [],
     importantTerms: [],
-    warnings: [],
+    warnings: metadata.outputLanguage === 'tr-en' && (!('tr' in summary) || !('en' in summary)) ? [{tr:'Çift dilli yanıt ayrıştırılamadı; tek kaynak metin korundu.',en:'Bilingual response could not be split; source text retained.'}] : [],
     rawResponseStored: false
   };
 }

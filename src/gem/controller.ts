@@ -20,6 +20,7 @@ export interface GemSummaryRequest {
   sourceType: string;
   summaryLength: 'short' | 'standard' | 'detailed';
   outputLanguage: 'tr' | 'en' | 'tr-en';
+  customInstructions?: string;
 }
 
 export interface GemSummaryResult {
@@ -105,6 +106,7 @@ export class GemController {
         sourceType: request.sourceType,
         summaryLength: request.summaryLength,
         outputLanguage: request.outputLanguage,
+        customInstructions: request.customInstructions,
       };
       const prompt = GemPromptBuilder.buildPrompt(request.segments, promptOptions);
 
@@ -135,7 +137,7 @@ export class GemController {
 
       this.runningTabTasks.set(request.taskId, tabResult.tabId);
       // 6. Sekme yüklenmesini bekle
-      this.emitStatus(request.taskId, 'gem_page_opened', 'Gem sayfası yükleniyor...');
+      this.emitStatus(request.taskId, 'gem_page_opened', 'Gemini sayfası hazırlanıyor...');
       const loaded = await GemTabManager.waitForTabLoad(tabResult.tabId, 20000);
       if (!loaded) {
         this.emitStatus(request.taskId, 'automation_failed', 'Gem sayfası yüklenemedi.');
@@ -143,7 +145,7 @@ export class GemController {
       }
 
       // Sayfa yüklendiğinde DOM'un hazır olması için ekstra bekleme
-      await new Promise(r => setTimeout(r, 2000));
+      // Ready content script is probed immediately; no fixed page-load delay.
 
       if (controller.signal.aborted) throw new Error('AbortError');
 
@@ -162,11 +164,11 @@ export class GemController {
         try {
           await chrome.scripting.executeScript({
             target: { tabId: tabResult.tabId },
-            files: ['src/content/gemini/gemini-content-script.ts'],
+            files: (chrome.runtime.getManifest().content_scripts || []).filter(x=>x.matches?.some(m=>m.includes('gemini.google.com'))).flatMap(x=>x.js || []),
           });
           // Hazır olmasını bekle ve doğrula
-          await new Promise(r => setTimeout(r, 500));
-          await chrome.tabs.sendMessage(tabResult.tabId, { type: 'GEM_AUTOMATION_PING' });
+          const pong=await chrome.tabs.sendMessage(tabResult.tabId, { type: 'GEM_AUTOMATION_PING' });
+          if(!pong?.success) throw new Error('Gemini script not ready');
         } catch (e) {
           this.emitStatus(request.taskId, 'automation_failed', 'Content script başlatılamadı.');
           return this.fallback(request.taskId, prompt, gemSettings, tabResult.tabId);
@@ -200,7 +202,7 @@ export class GemController {
           response.text.trim().length > 50
         ) {
           this.emitStatus(request.taskId, 'response_received', 'Yanıt alındı.');
-          await new Promise(r => setTimeout(r, 1500)); // Son kez sekmenin varlığını doğrulamak ve bekleme payı bırakmak
+          // Completion is confirmed by the content script.
           if (controller.signal.aborted) return { success: false, fallbackUsed: false, status: 'automation_failed', fallbackMessage: 'İşlem iptal edildi.' };
           await GemTabManager.maybeCloseTab(tabResult.tabId, tabResult.isNew, gemSettings);
           return {

@@ -59,7 +59,7 @@ test('real Gemini Web session uses one tab and persists the summary', async ({},
     expect(geminiTabsBefore).toBeGreaterThanOrEqual(1);
 
     await video.page.getByRole('button', {
-      name: 'Gemini Gem ile Özetle'
+      name: 'Gemini Skill ile Özetle'
     }).click();
     await expect(video.page.getByRole('button', {
       name: 'Yeniden Oluştur'

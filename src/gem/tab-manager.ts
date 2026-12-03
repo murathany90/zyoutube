@@ -53,8 +53,7 @@ export class GemTabManager {
         if (!currentTab.url || new URL(currentTab.url).pathname !== new URL(gemUrl).pathname) {
           await chrome.tabs.update(existing.tabId, { url: gemUrl });
         }
-        // Sekmeyi arka planda tut (aktif yapma)
-        // Keep the already-open tab in its current activation state.
+        if (!_settings.tryBackgroundTab) await chrome.tabs.update(existing.tabId,{active:true});
         return { tabId: existing.tabId, isNew: false };
       } catch {
         // Sekme artık yoksa veya erişilemiyorsa yeni aç

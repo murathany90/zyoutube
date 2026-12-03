@@ -6,7 +6,7 @@
  */
 
 import { GemAutomationRequest } from '../../gem/types';
-import { selectedSkill, draftText, caretAtEnd, samePrompt, insertPrompt, findComposerSendButton } from './skill-composer';
+import { selectedSkill, draftText, caretAtEnd, samePrompt, insertPrompt, findComposerSendButton, canResumeDraft, forgetDraft } from './skill-composer';
 import {
   evaluateResponseSnapshot,
   type ResponseBaseline
@@ -60,64 +60,13 @@ function getLatestResponseInternal(): string | null {
     if (text && text.length > 20) return text;
   }
 
-  // Strategy 2: Common response classes in conversation area
-  const turnContainers = document.querySelectorAll(
-    '.conversation-container [class*="response"], ' +
-    '.chat-history [class*="model"], ' +
-    '[class*="turn-content"], ' +
-    '[class*="response-content"], ' +
-    '.markdown, ' +
-    '.message-content'
-  );
-  
-  if (turnContainers.length > 0) {
-    for (let i = turnContainers.length - 1; i >= 0; i--) {
-      const el = turnContainers[i] as HTMLElement;
-      // Yan menüdeki geçmiş öğelerini atlamak için
-      if (el.closest('nav') || el.closest('aside') || el.closest('drawers')) continue;
-      
-      const text = el.innerText?.trim() || el.textContent?.trim() || '';
-      if (text.length > 50 && !el.closest('[contenteditable="true"]')) {
-        return text;
-      }
-    }
-  }
-
-  // Strategy 3: Herhangi bir div içindeki en son uzun blok (Sidebar ve input hariç)
-  const allDivs = document.querySelectorAll('div[class]');
-  let bestCandidate: string | null = null;
-  let bestIndex = -1;
-  for (let i = allDivs.length - 1; i >= Math.max(0, allDivs.length - 60); i--) {
-    const div = allDivs[i] as HTMLElement;
-    if (div.closest('nav') || div.closest('aside') || div.closest('[contenteditable="true"]')) continue;
-    
-    const cls = div.className || '';
-    if (typeof cls === 'string' && (cls.includes('message') || cls.includes('response') || 
-        cls.includes('content') || cls.includes('text') ||
-        cls.includes('output') || cls.includes('answer'))) {
-      const text = div.innerText?.trim() || '';
-      if (text.length > 100) {
-        if (i > bestIndex) {
-          bestCandidate = text;
-          bestIndex = i;
-        }
-      }
-    }
-  }
-  
-  return bestCandidate;
+  return null;
 }
 
 function getLatestResponse(): string | null {
   const text = getLatestResponseInternal();
   if (!text) return null;
   
-  // Gemini'nin kod yürütme bloklarını yoksaymak için, son "📝 Genel Özet"i bul ve oradan sonrasını al
-  const marker = "📝 Genel Özet";
-  const lastIndex = text.lastIndexOf(marker);
-  if (lastIndex !== -1) {
-    return text.substring(lastIndex);
-  }
   return text;
 }
 
@@ -229,7 +178,7 @@ async function waitForResponse(options: {
   
   observer.observe(conversationArea, { childList: true, subtree: true, characterData: true });
 
-  const CHECK_INTERVAL = 2000;
+  const CHECK_INTERVAL = 1000;
 
   try {
     while (Date.now() - startTime < timeoutMs) {
@@ -350,7 +299,7 @@ function visible(el: HTMLElement): boolean {
 }
 
 async function ensureSkill(input: HTMLElement, name: string, prompt: string): Promise<HTMLElement> {
-  if (selectedSkill(input, name) && (!draftText(input) || samePrompt(draftText(input), prompt))) return input;
+  if (selectedSkill(input, name) && (!draftText(input) || samePrompt(draftText(input), prompt) || canResumeDraft(input,name,prompt))) return input;
   if (draftText(input)) throw new Error('Gemini mesaj alanında farklı veya eksik bir taslak var. Taslağı kontrol edip temizleyin; mevcut metne dokunulmadı.');
   await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
   await new Promise(r => setTimeout(r, 300));
@@ -393,7 +342,7 @@ if (!window.__ZYOUTUBE_GEMINI_AUTOMATION_LOADED__) {
 function registerGeminiMessageListener() {
   chrome.runtime.onMessage.addListener((message: GemAutomationRequest | any, sender, sendResponse) => {
     if (message.type === 'GEM_AUTOMATION_PING') {
-      sendResponse({ success: true, version: 4 });
+      sendResponse({ success: true, version: 5 });
       return true;
     }
   if (message.type === 'GEM_CANCEL' && sender.id === chrome.runtime.id) {
@@ -456,11 +405,13 @@ function registerGeminiMessageListener() {
       const baseline = captureResponseState();
       // Foreground activation BEFORE insertion, even for an already-selected chip.
       await chrome.runtime.sendMessage({ type: 'ACTIVATE_CURRENT_TAB' }).catch(() => {});
-      await new Promise(r => setTimeout(r, 350));
+      if (!document.hasFocus()) await new Promise(r => setTimeout(r, 150));
       input = findPromptInput();
       if (!input || !selectedSkill(input, skillName)) throw new Error('Gemini Skill seçimi kayboldu; mesaj gönderilmedi.');
       if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
-      const inserted = await insertPrompt(input, message.prompt, skillName, findPromptInput, () => Boolean(activeSkillTask?.cancelled));
+      const report=(stage:string,actual=0,total=message.prompt.length)=>void chrome.runtime.sendMessage({type:'GEMINI_PROGRESS',taskId:message.taskId,videoId:message.videoId,payload:{status:'summarizing',message:stage,elapsedMs:0,responseCharacters:actual,totalCharacters:total}}).catch(()=>{});
+      report('Prompt aktarılıyor…');
+      const inserted = await insertPrompt(input, message.prompt, skillName, findPromptInput, () => Boolean(activeSkillTask?.cancelled), (actual,total)=>report('Prompt aktarılıyor… '+actual+' / '+total,actual,total));
       input = findPromptInput();
       if (!inserted || !input || !selectedSkill(input, skillName) || !samePrompt(draftText(input), message.prompt)) {
         const actualLength = input ? draftText(input).length : 0;
@@ -471,7 +422,7 @@ function registerGeminiMessageListener() {
       if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
       if (!selectedSkill(input, skillName)) throw new Error('Skill seçimi kayboldu; mesaj gönderilmedi.');
       // Gönder butonunu bul ve tıkla
-      await new Promise(r => setTimeout(r, 300));
+      report('Mesaj doğrulandı, gönderiliyor…',message.prompt.length);
       let sendBtn = findSendButton();
       for (let i = 0; i < 40 && (!sendBtn || sendBtn.hasAttribute('disabled') || sendBtn.getAttribute('aria-disabled') === 'true'); i++) {
         if (activeSkillTask?.cancelled) throw new Error('İşlem iptal edildi.');
@@ -489,6 +440,7 @@ function registerGeminiMessageListener() {
         if (!currentInput || !selectedSkill(currentInput, skillName) || !samePrompt(draftText(currentInput), message.prompt)) throw new Error('Mesaj gönderilmeden önce değişti.');
         if (activeSkillTask) activeSkillTask.submitted = true;
         sendBtn.click();
+        forgetDraft();
         // Confirm Gemini accepted the submission rather than silently waiting on an unchanged draft.
         let acknowledged = false;
         for (let i = 0; i < 40; i++) {
@@ -496,7 +448,7 @@ function registerGeminiMessageListener() {
           const editor = findPromptInput();
           const current = captureResponseState();
           if (isStreamingActive() || current.modelTurnCount > baseline.modelTurnCount ||
-              (editor && !draftText(editor))) {
+              (editor && !draftText(editor) && document.querySelector('user-query:last-of-type, [data-message-author-role="user"]')))) {
             acknowledged = true;
             break;
           }
