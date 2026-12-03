@@ -115,7 +115,18 @@ async function init() {
   if(!job?.success){update('Yerel görev bulunamadı veya sona erdi.');return;}
   request=job.request as SummaryRequest;sourceTab=job.sourceTab;
   el('jobTitle').textContent=request.video.title;startBtn.hidden=false;cancelBtn.hidden=false;backBtn.hidden=false;
-  const heartbeat=setInterval(()=>{if(terminal)clearInterval(heartbeat);else void send('LOCAL_SUMMARY_HEARTBEAT').catch(()=>{});},10000);
+  const heartbeat=setInterval(()=>{
+    if(terminal){clearInterval(heartbeat);return;}
+    // tabs.sendMessage targets content scripts; the job store is the authoritative
+    // cancellation channel for this extension document, even across worker restarts.
+    void send('LOCAL_SUMMARY_HEARTBEAT').then(ack=>{
+      if(ack?.success===false&&!terminal){
+        terminal=true;controller?.abort();startBtn.hidden=true;cancelBtn.hidden=true;
+        update('Yerel görev kapatıldı veya iptal edildi.');backBtn.hidden=false;
+        clearInterval(heartbeat);
+      }
+    }).catch(()=>{});
+  },3000);
   const lang=request.transcript.languageCode.toLowerCase().split('-')[0];
   const states=await Promise.all([availability('Summarizer',summaryOptions(request.options.length)),
     ...(request.options.outputLanguage==='en'?[]:[availability('Translator',translationOptions('en','tr'))]),
