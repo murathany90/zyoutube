@@ -10,6 +10,8 @@ import { persistDeliveredSummary } from '../summary-result-delivery';
 export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', currentTranscript: externalTranscript }: { videoId: string; title: string; url: string; activeSection?: 'summary' | 'sonuc' | 'cikarimlar' | 'arastir'; currentTranscript?: TranscriptResult | null }) => {
   const [status, setStatus] = useState<AITaskStatus>('queued');
   const [progressMessage, setProgressMessage] = useState<string>('');
+  const [progressPercent,setProgressPercent]=useState<number|null>(null);
+  const activeEngineRef=useRef<SummaryEngine>('gemini-gem');
   const [result, setResult] = useState<SummaryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [persistenceWarning, setPersistenceWarning] = useState<string | null>(null);
@@ -75,15 +77,16 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
   const startAbsoluteTimer = () => {
     if (absoluteTimeoutRef.current) window.clearTimeout(absoluteTimeoutRef.current);
+    const timeoutMs = activeEngineRef.current === 'chrome-local' ? 3600000 : activeEngineRef.current === 'gemini-gem' ? 1800000 : 240000;
     absoluteTimeoutRef.current = window.setTimeout(() => {
       setIsProcessing(false);
       setStatus('failed');
-      setError('API işlemi çok uzun sürdüğü için zaman aşımına uğradı (240s limit).');
+      setError('Özetleme zaman aşımı: '+ Math.round(timeoutMs/60000) +' dakika.');
       if (activeTaskIdRef.current) {
         sendRuntimeMessage({ type: 'CANCEL_SUMMARY', taskId: activeTaskIdRef.current }).catch(console.error);
         activeTaskIdRef.current = null;
       }
-    }, 240000);
+    }, timeoutMs);
   };
 
   useEffect(() => {
@@ -110,6 +113,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   useEffect(() => {
     setStatus('queued');
     setProgressMessage('');
+    setProgressPercent(null);
     setResult(null);
     setError(null);
     setPersistenceWarning(null);
@@ -121,6 +125,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
     // Reconnect to an active task or replay a durable terminal result.
     sendRuntimeMessage({ type: 'GET_SUMMARY_TASK_STATE', videoId }).then(res => {
        if (res?.success && res.task) {
+          activeEngineRef.current=res.task.engine || 'gemini-gem';
           setTaskId(res.task.taskId);
           activeTaskIdRef.current = res.task.taskId;
           if (res.task.terminalMessage?.type === 'SUMMARY_COMPLETED') {
@@ -156,6 +161,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       if (message.type === 'SUMMARY_PROGRESS') {
         setStatus(message.status);
         if (message.message) setProgressMessage(message.message);
+        if (typeof message.progress==='number') setProgressPercent(Math.max(0,Math.min(100,message.progress)));
         startHeartbeatTimer();
       } else if (message.type === 'GEMINI_PROGRESS') {
         const p = message.payload;
@@ -189,6 +195,8 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       setIsProcessing(true);
       setError(null);
       setStatus('preparing');
+      setProgressPercent(null);
+      activeEngineRef.current=selectedEngine;
       setProgressMessage('Transkript çekiliyor...');
 
       let requestTranscript: any = null;
@@ -206,7 +214,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         const provider = new YouTubeTranscriptProvider();
         const tracks = await provider.getAvailableTracks(videoId);
         
-        const preferredLang = selectedLanguage.includes('tr') ? 'tr' : 'en';
+        const preferredLang = selectedEngine === 'chrome-local' ? 'en' : selectedLanguage.includes('tr') ? 'tr' : 'en';
         let track = tracks.find(t => t.languageCode === preferredLang && t.sourceType === 'manual');
         if (!track) track = tracks.find(t => t.languageCode === preferredLang);
         if (!track) track = tracks.find(t => t.sourceType === 'manual');
@@ -224,7 +232,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       }
 
       const request: SummaryRequest = {
-        taskId: `task_${Date.now()}`,
+        taskId: `task_${crypto.randomUUID()}`,
         video: { videoId, title, url },
         transcript: requestTranscript,
         options: {
@@ -239,7 +247,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
       setTaskId(request.taskId);
       activeTaskIdRef.current = request.taskId;
-      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Skill başlatılıyor...' : 'AI Sağlayıcı aranıyor...');
+      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Skill başlatılıyor...' : selectedEngine === 'chrome-local' ? 'Yerel AI çalışma sekmesi açılıyor...' : 'AI Sağlayıcı aranıyor...');
 
       const startResponse = await sendRuntimeMessage({
         type: 'START_SUMMARY',
@@ -318,7 +326,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         >
           <option value="gemini-gem">Gemini Skill</option>
           <option value="openai-compatible">API</option>
-          <option value="chrome-local" disabled>Yerel AI (henüz desteklenmiyor)</option>
+          <option value="chrome-local">Yerel AI</option>
         </select>
       </div>
       <div>
@@ -357,7 +365,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
             transition: 'background 0.15s', alignSelf: 'flex-start',
           }}
         >
-          {selectedEngine === 'gemini-gem' ? 'Gemini Skill ile Özetle' : 'Şimdi Özetle'}
+          {selectedEngine === 'gemini-gem' ? 'Gemini Skill ile Özetle' : selectedEngine === 'chrome-local' ? 'Yerel AI ile Özetle' : 'Şimdi Özetle'}
         </button>
       </div>
     );
@@ -376,6 +384,8 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         <div style={{ textAlign: 'center' }}>
           <p style={{ fontWeight: 700, fontSize: '14px', margin: '0 0 4px' }}>İşleniyor</p>
           <p style={{ fontSize: '12px', color: 'var(--zy-text-muted, #6b7280)', whiteSpace: 'pre-wrap' }}>{progressMessage}</p>
+          {progressPercent !== null && <progress max={100} value={progressPercent} style={{width:'100%',accentColor:'#ef4444'}}/>}
+          {activeEngineRef.current==='chrome-local' && <p style={{fontSize:11}}>Yerel AI çalışma sekmesinde indirme ve işlem durumunu izleyebilirsiniz.</p>}
         </div>
         <button onClick={cancelSummary}
           style={{
@@ -441,7 +451,36 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         </div>
 
         {/* Eski JSON yapısı (Geriye Dönük Uyumluluk) */}
-        {(result.keyIdeas?.length > 0 || result.sections?.length > 0) ? (
+        {result.providerId==='chrome-local' ? (
+          <div style={{display:'flex',flexDirection:'column',gap:12}}>
+            {activeSection==='summary' && <>
+              {(['tr','en'] as const).map(lang=>result.summary[lang] && <div key={lang} style={{padding:10,border:'1px solid var(--zy-border,#e5e7eb)',borderRadius:8}}>
+                <h3>{lang==='tr'?'Türkçe özet':'English summary'}</h3>
+                <div className="zy-markdown-body" dangerouslySetInnerHTML={{__html:renderSimpleMarkdown(result.summary[lang]!)}}/>
+              </div>)}
+              {result.sections.map(section=><div key={section.id} style={{padding:8,border:'1px solid var(--zy-border,#e5e7eb)',borderRadius:6}}>
+                <button onClick={()=>handleTimeClick(section.startTimeMs)} style={{color:'var(--zy-text,#111827)',fontWeight:600}}>{section.title.tr||section.title.en} · {Math.floor((section.startTimeMs||0)/60000)}:{String(Math.floor((section.startTimeMs||0)/1000)%60).padStart(2,'0')}</button>
+                {(['tr','en'] as const).map(lang=>section.summary[lang]&&<div key={lang} className="zy-markdown-body" dangerouslySetInnerHTML={{__html:renderSimpleMarkdown(section.summary[lang]!)}}/>)}
+              </div>)}
+            </>}
+            {activeSection==='sonuc' && <>
+              <h3>Genel değerlendirme</h3>
+              {(['tr','en'] as const).map(lang=>result.summary[lang]&&<div key={lang} className="zy-markdown-body" dangerouslySetInnerHTML={{__html:renderSimpleMarkdown(result.summary[lang]!)}}/>)}
+            </>}
+            {activeSection==='cikarimlar' && <>
+              <h3>Ana fikirler</h3>
+              {result.keyIdeas.map(idea=><div key={idea.id}><button onClick={()=>handleTimeClick(idea.startTimeMs)}>{idea.title.tr||idea.title.en}</button>{(['tr','en'] as const).map(lang=>idea.description[lang]&&<p key={lang} style={{whiteSpace:'pre-wrap'}}>{idea.description[lang]}</p>)}</div>)}
+              <h3>Belirtilen eylemler</h3>
+              {result.actionItems.length?result.actionItems.map((item,i)=><p key={i}>{[item.tr,item.en].filter(Boolean).join(' / ')}</p>):<p>Doğrulanmış eylem çıkarımı bulunmadı.</p>}
+            </>}
+            {activeSection==='arastir' && <>
+              <h3>Teknik terimler</h3>
+              {result.importantTerms.length?result.importantTerms.map((term,i)=><div key={i}><strong>{term.term}</strong><p>{[term.explanation.tr,term.explanation.en].filter(Boolean).join(' / ')}</p></div>):<p>Teknik terim çıkarımı bulunmadı.</p>}
+              <p style={{fontSize:11}}>Yerel motor web araştırması yapmaz.</p>
+            </>}
+            {result.warnings.map((w,i)=><p key={i} style={{fontSize:11,color:'var(--zy-text-muted,#6b7280)'}}>{hasTr?w.tr||w.en:w.en||w.tr}</p>)}
+          </div>
+        ) : (result.keyIdeas?.length > 0 || result.sections?.length > 0) ? (
           <>
             <div style={{ backgroundColor: 'var(--zy-card-inner, rgba(0,0,0,0.03))', padding: '12px', borderRadius: '8px', border: '1px solid var(--zy-border, rgba(0,0,0,0.06))' }}>
               <h3 style={{ fontWeight: 700, fontSize: '15px', marginBottom: '8px' }}>Özet</h3>
