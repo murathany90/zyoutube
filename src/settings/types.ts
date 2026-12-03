@@ -99,7 +99,8 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
       correctionCompatibilityVersion: 3
     },
     'chrome-local': {
-      id: 'chrome-local'
+      id: 'chrome-local',
+      model: 'chrome-built-in-ai-v1.3'
     }
   }
 };
