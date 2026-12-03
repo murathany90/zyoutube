@@ -41,16 +41,18 @@ export class AISettingsService {
         } else if (savedSettings.defaultProviderId === 'openai-compatible') {
           merged.defaultEngine = 'openai-compatible';
         } else if (savedSettings.defaultProviderId === 'chrome-local') {
-          merged.defaultEngine = 'chrome-local';
+          merged.defaultEngine = 'gemini-gem';
         }
       }
 
       let needsMigrationSave = false;
+      if (String(merged.defaultEngine) === 'chrome-local' || merged.defaultProviderId === 'chrome-local') { merged.defaultEngine = 'gemini-gem'; delete merged.defaultProviderId; needsMigrationSave = true; }
+      if (savedSettings.providers?.['chrome-local']) needsMigrationSave = true;
 
       // Deep merge providers
       if (savedSettings.providers) {
         for (const [key, value] of Object.entries(savedSettings.providers)) {
-          if (key === 'gemini-api') continue; // Eski Gemini API provider'ı atla
+          if (key === 'gemini-api' || key === 'chrome-local') continue; // Eski Gemini API provider'ı atla
           
           if (key === 'openai-compatible') {
             if (value.timeoutMs === 30000) {

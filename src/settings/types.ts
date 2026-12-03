@@ -1,7 +1,7 @@
 import { SummaryEngine } from '../gem/types';
 
 // Eski API provider'ları için
-export type AIProviderId = 'openai-compatible' | 'chrome-local';
+export type AIProviderId = 'openai-compatible';
 
 export interface CorrectedBilingualSentence {
   id: string;
@@ -97,10 +97,6 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
       correctionTokenParam: 'max_tokens',
       correctionEnableReasoning: false,
       correctionCompatibilityVersion: 3
-    },
-    'chrome-local': {
-      id: 'chrome-local',
-      model: 'chrome-built-in-ai-v1.3'
     }
   }
 };

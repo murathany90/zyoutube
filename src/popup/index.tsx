@@ -7,7 +7,6 @@ import { ExtensionSettings, DEFAULT_SETTINGS, AIProviderConfig, AIProviderId } f
 import { GemSettingsService } from '../gem/settings';
 import { GemSettings, DEFAULT_GEM_SETTINGS, PanelSettings, DEFAULT_PANEL_SETTINGS, SummaryEngine } from '../gem/types';
 import { ConfigValidator } from '../settings/validation';
-import { LocalAIChecker, LocalAIStatus } from '../settings/local-ai';
 import { LibraryService, VideoLibraryEntry } from '../history/library-service';
 
 import { PromptBuilder } from '../ai/prompt-builder';
@@ -41,10 +40,7 @@ const Popup = () => {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [gemSettings, setGemSettings] = useState<GemSettings>(DEFAULT_GEM_SETTINGS);
   const [panelSettings, setPanelSettings] = useState<PanelSettings>(DEFAULT_PANEL_SETTINGS);
-  const [activeTab, setActiveTab] = useState<'general' | 'gemini-gem' | 'api' | 'local' | 'history'>('general');
-  const [localStatus, setLocalStatus] = useState<LocalAIStatus | null>(null);
-  const [localPrefs,setLocalPrefs]=useState({cache:true,structured:true});
-  const saveLocalPrefs=async (value:{cache:boolean;structured:boolean})=>{await chrome.storage.local.set({localAiPreferences:value});setLocalPrefs(value);};
+  const [activeTab, setActiveTab] = useState<'general' | 'gemini-gem' | 'api' | 'history'>('general');
   const [saveStatus, setSaveStatus] = useState<string>('');
   const [gemUrlError, setGemUrlError] = useState<string>('');
   const [libraryEntries, setLibraryEntries] = useState<VideoLibraryEntry[]>([]);
@@ -76,8 +72,6 @@ const Popup = () => {
     });
     GemSettingsService.getGemSettings().then(g => setGemSettings(g));
     GemSettingsService.getPanelSettings().then(p => setPanelSettings(p));
-    LocalAIChecker.checkStatus().then(st => setLocalStatus(st));
-    chrome.storage.local.get('localAiPreferences').then(d=>setLocalPrefs({cache:true,structured:true,...d.localAiPreferences}));
     
     loadLibrary();
 
@@ -207,7 +201,6 @@ const Popup = () => {
     { id: 'general', label: 'Genel' },
     { id: 'gemini-gem', label: 'Gemini Skill' },
     { id: 'api', label: 'API' },
-    { id: 'local', label: 'Yerel AI' },
     { id: 'history', label: 'Özet Listesi' },
   ];
 
@@ -292,7 +285,6 @@ const Popup = () => {
                 >
                   <option value="gemini-gem">Gemini Skill</option>
                   <option value="openai-compatible">API (DeepSeek / OpenAI)</option>
-                  <option value="chrome-local">Yerel AI (Gemini Nano)</option>
                 </select>
               </div>
               <div>
@@ -659,28 +651,6 @@ const Popup = () => {
                 API özetleri tek istekte gönderilir. Uzun transkriptler segment sınırında kısaltılır.
               </div>
             </div>
-          </div>
-        )}
-
-        {/* ─── YEREL AI ──────────────────── */}
-        {activeTab === 'local' && (
-          <div>
-            <div style={sectionTitle}>Chrome Yerel AI • Gemini Nano</div>
-            <p style={{fontSize:12,color:'var(--zy-text-muted, #6b7280)'}}>API anahtarı gerekmez. Özet ve çeviri yerel modelde çalışır. Model kurulumu için model merkezini açın.</p>
-            <div style={{background:'var(--zy-card-bg, #fff)',border:'1px solid #e5e7eb',borderRadius:8,padding:12}}>
-              {localStatus ? Object.entries(localStatus.capabilities).map(([name,value])=>
-                <div key={name} style={{display:'flex',justifyContent:'space-between',padding:'7px 0',borderBottom:'1px solid #e5e7eb',fontSize:12}}>
-                  <span>{name}</span><strong style={{color:value==='available'?'#16a34a':value==='downloadable'||value==='downloading'?'#ca8a04':'#64748b'}}>{({available:'Hazır',downloadable:'İndirilebilir',downloading:'İndiriliyor',unavailable:'Uygun değil',missing:'API yok',error:'Kontrol hatası'})[value]}</strong>
-                </div>) : <p>Kontrol ediliyor…</p>}
-              <div style={{display:'flex',gap:8,marginTop:12}}>
-                <button onClick={()=>LocalAIChecker.checkStatus().then(setLocalStatus)}>Yenile</button>
-                <button onClick={()=>chrome.tabs.create({url:chrome.runtime.getURL('local-ai.html')})}>Model merkezi / performans testi</button>
-              </div>
-            </div>
-            <div style={sectionTitle}>Yerel özet ayarları</div>
-            <Toggle checked={localPrefs.cache} onChange={v=>void saveLocalPrefs({...localPrefs,cache:v})} label="Yerel sonuçları önbelleğe al"/>
-            <Toggle checked={localPrefs.structured} onChange={v=>void saveLocalPrefs({...localPrefs,structured:v})} label="Prompt API ile teknik terim / çıkarım üret"/>
-            <p style={{fontSize:12,color:'var(--zy-text-muted, #6b7280)'}}>Uzun transkriptler otomatik bölünür. Türkçe çıktı yerel EN → TR çevirisiyle üretilir. Model hazır değilse çalışma ekranında hazırlama düğmesini kullanın.</p>
           </div>
         )}
 

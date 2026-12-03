@@ -1,7 +1,7 @@
 import { TranscriptSegment } from '../transcript/types';
 import { SummaryEngine } from '../gem/types';
 
-export type AIProviderId = 'openai-compatible' | 'chrome-local';
+export type AIProviderId = 'openai-compatible';
 
 export interface SummaryRequest {
   taskId: string;
@@ -27,6 +27,7 @@ export interface SummaryRequest {
     includeActionItems: boolean;
   };
   engine?: SummaryEngine;
+  customInstructions?: string;
 }
 
 export interface CorrectionRequest {
@@ -78,7 +79,7 @@ export interface SummaryResult {
   schemaVersion: 1;
   taskId: string;
   videoId: string;
-  providerId: AIProviderId | 'gemini-gem';
+  providerId: AIProviderId | 'gemini-gem' | 'chrome-local';
   model: string;
   outputLanguage: 'tr' | 'en' | 'tr-en';
   summaryLength: 'short' | 'standard' | 'detailed';

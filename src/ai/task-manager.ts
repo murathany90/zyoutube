@@ -49,7 +49,7 @@ export class AITaskManager {
         return await this.runGemEngine(request, task, onProgress);
       }
 
-      // ─── API akışı (openai-compatible, chrome-local) ───
+      // ─── API akışı (openai-compatible) ───
       const providerId: AIProviderId = engine as AIProviderId;
       task.providerId = providerId;
 
@@ -216,7 +216,7 @@ export class AITaskManager {
     if (gemResult.fallbackUsed) {
       throw new AIProviderError({
         code: 'GEM_AUTOMATION_FAILED',
-        userMessage: gemResult.fallbackMessage || 'Gemini otomasyonu başarısız. Transkript panoya kopyalandı.',
+        userMessage: gemResult.fallbackMessage || 'Gemini otomasyonu başarısız. Markdown dosyasını indirerek devam edebilirsiniz.',
         retryable: true,
       });
     }

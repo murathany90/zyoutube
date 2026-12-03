@@ -4,7 +4,7 @@
  * Bu bir API sağlayıcısı DEĞİLDİR — tarayıcı oturumu üzerinden çalışır.
  */
 
-export type SummaryEngine = 'gemini-gem' | 'openai-compatible' | 'chrome-local';
+export type SummaryEngine = 'gemini-gem' | 'openai-compatible';
 
 export interface GemSettings {
   gemUrl: string;
@@ -21,7 +21,7 @@ export interface GemSettings {
 export const DEFAULT_GEM_SETTINGS: GemSettings = {
   gemUrl: 'https://gemini.google.com/app',
   skillName: 'youtube-özet',
-  tryBackgroundTab: true,
+  tryBackgroundTab: false,
   fallbackToVisibleTab: true,
   autoCloseTab: true,
   newChatPerVideo: true,

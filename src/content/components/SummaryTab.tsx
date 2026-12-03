@@ -77,7 +77,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
   const startAbsoluteTimer = () => {
     if (absoluteTimeoutRef.current) window.clearTimeout(absoluteTimeoutRef.current);
-    const timeoutMs = activeEngineRef.current === 'chrome-local' ? 3600000 : activeEngineRef.current === 'gemini-gem' ? 1800000 : 240000;
+    const timeoutMs = activeEngineRef.current === 'gemini-gem' ? 1800000 : 240000;
     absoluteTimeoutRef.current = window.setTimeout(() => {
       setIsProcessing(false);
       setStatus('failed');
@@ -214,7 +214,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         const provider = new YouTubeTranscriptProvider();
         const tracks = await provider.getAvailableTracks(videoId);
         
-        const preferredLang = selectedEngine === 'chrome-local' ? 'en' : selectedLanguage.includes('tr') ? 'tr' : 'en';
+        const preferredLang = selectedLanguage.includes('tr') ? 'tr' : 'en';
         let track = tracks.find(t => t.languageCode === preferredLang && t.sourceType === 'manual');
         if (!track) track = tracks.find(t => t.languageCode === preferredLang);
         if (!track) track = tracks.find(t => t.sourceType === 'manual');
@@ -247,7 +247,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
       setTaskId(request.taskId);
       activeTaskIdRef.current = request.taskId;
-      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Skill başlatılıyor...' : selectedEngine === 'chrome-local' ? 'Yerel AI çalışma sekmesi açılıyor...' : 'AI Sağlayıcı aranıyor...');
+      setProgressMessage(selectedEngine === 'gemini-gem' ? 'Gemini Skill başlatılıyor...' : 'AI Sağlayıcı aranıyor...');
 
       const startResponse = await sendRuntimeMessage({
         type: 'START_SUMMARY',
@@ -301,7 +301,6 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   const engineLabels: Record<SummaryEngine, string> = {
     'gemini-gem': 'Gemini Skill',
     'openai-compatible': 'API',
-    'chrome-local': 'Yerel AI',
   };
 
   const handleEngineChange = async (val: SummaryEngine) => {
@@ -326,7 +325,6 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
         >
           <option value="gemini-gem">Gemini Skill</option>
           <option value="openai-compatible">API</option>
-          <option value="chrome-local">Yerel AI</option>
         </select>
       </div>
       <div>
@@ -365,7 +363,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
             transition: 'background 0.15s', alignSelf: 'flex-start',
           }}
         >
-          {selectedEngine === 'gemini-gem' ? 'Gemini Skill ile Özetle' : selectedEngine === 'chrome-local' ? 'Yerel AI ile Özetle' : 'Şimdi Özetle'}
+          {selectedEngine === 'gemini-gem' ? 'Gemini Skill ile Özetle' : 'Şimdi Özetle'}
         </button>
       </div>
     );
@@ -385,7 +383,6 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
           <p style={{ fontWeight: 700, fontSize: '14px', margin: '0 0 4px' }}>İşleniyor</p>
           <p style={{ fontSize: '12px', color: 'var(--zy-text-muted, #6b7280)', whiteSpace: 'pre-wrap' }}>{progressMessage}</p>
           {progressPercent !== null && <progress max={100} value={progressPercent} style={{width:'100%',accentColor:'#ef4444'}}/>}
-          {activeEngineRef.current==='chrome-local' && <p style={{fontSize:11}}>Yerel AI çalışma sekmesinde indirme ve işlem durumunu izleyebilirsiniz.</p>}
         </div>
         <button onClick={cancelSummary}
           style={{
@@ -570,7 +567,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
         {/* Meta bilgi */}
         <div style={{ fontSize: '11px', color: 'var(--zy-text-muted, #9ca3af)', display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--zy-border, #e5e7eb)', paddingTop: '8px' }}>
-          <span>Motor: {engineLabels[result.providerId as SummaryEngine] || result.providerId}</span>
+          <span>Motor: {engineLabels[result.providerId as SummaryEngine] || 'Eski kayıt'}</span>
           {result.usage && <span>Tokens: {result.usage.inputTokens} / {result.usage.outputTokens}</span>}
         </div>
       </div>
