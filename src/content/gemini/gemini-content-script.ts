@@ -46,17 +46,29 @@ function findSendButton(): HTMLElement | null {
   return input ? findComposerSendButton(input) : null;
 }
 
+function modelNodes():HTMLElement[]{
+  const primary=Array.from(document.querySelectorAll<HTMLElement>('model-response, model-message,[data-message-author-role="model"]')).filter(e=>!e.closest('nav,aside,[contenteditable="true"]'));
+  const roots=primary.filter(e=>!primary.some(other=>other!==e&&other.contains(e)));
+  return roots.length?roots:Array.from(document.querySelectorAll<HTMLElement>('.model-response-text')).filter(e=>!e.closest('nav,aside,[contenteditable="true"]'));
+}
+function responseMarkdown(root:HTMLElement):string{
+  const content=root.querySelector<HTMLElement>('.markdown-main-panel,.model-response-text,message-content,.markdown')||root;
+  const copy=content.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('button,mat-icon,[aria-hidden="true"],.response-actions,thinking-panel').forEach(e=>e.remove());
+  for(const e of copy.querySelectorAll('h1,h2,h3,h4,h5,h6')){e.prepend('#'.repeat(Number(e.tagName.slice(1)))+' ');e.append('\n\n');}
+  for(const e of copy.querySelectorAll('li')){e.prepend('- ');e.append('\n');}
+  for(const e of copy.querySelectorAll('strong,b')){e.prepend('**');e.append('**');}
+  for(const e of copy.querySelectorAll('code'))if(!e.closest('pre')){e.prepend('\x60');e.append('\x60');}
+  for(const e of copy.querySelectorAll('pre')){e.prepend('\n\x60\x60\x60\n');e.append('\n\x60\x60\x60\n');}
+  for(const e of copy.querySelectorAll('p,br'))e.append('\n');
+  return (copy.textContent||'').trim();
+}
 function getLatestResponseInternal(): string | null {
   // Strategy 1: Data attributes and strict tags
-  const modelContainers = document.querySelectorAll(
-    '[data-message-author-role="model"], ' +
-    'message-content[data-message-author-role="model"], ' +
-    '.model-response-text, ' +
-    'model-message'
-  );
+  const modelContainers = modelNodes();
   if (modelContainers.length > 0) {
     const last = modelContainers[modelContainers.length - 1] as HTMLElement;
-    const text = last.innerText?.trim() || last.textContent?.trim() || null;
+    const text = responseMarkdown(last);
     if (text && text.length > 20) return text;
   }
 
@@ -82,12 +94,7 @@ interface BaselineState extends ResponseBaseline {
 }
 
 function captureResponseState(): BaselineState {
-  const modelContainers = document.querySelectorAll(
-    '[data-message-author-role="model"], ' +
-    'message-content[data-message-author-role="model"], ' +
-    '.model-response-text, ' +
-    'model-message'
-  );
+  const modelContainers = modelNodes();
   
   const lastElement = modelContainers.length > 0 ? modelContainers[modelContainers.length - 1] as HTMLElement : null;
   const lastText = getLatestResponse() ||
@@ -186,12 +193,7 @@ async function waitForResponse(options: {
       const streaming = isStreamingActive();
       const currentContent = getLatestResponse() || '';
       
-      const modelContainers = document.querySelectorAll(
-        '[data-message-author-role="model"], ' +
-        'message-content[data-message-author-role="model"], ' +
-        '.model-response-text, ' +
-        'model-message'
-      );
+      const modelContainers = modelNodes();
       
       const currentElement = modelContainers.length > 0 ? modelContainers[modelContainers.length - 1] as HTMLElement : null;
       
@@ -248,7 +250,8 @@ async function waitForResponse(options: {
         stableForMs,
         stablePollCount,
         notStreamingPollCount,
-        generationAlreadyStarted: generationStarted
+        generationAlreadyStarted: generationStarted,
+        completionSignal: Boolean(currentElement?.querySelector('button[aria-label*="Copy" i],button[aria-label*="Kopyala" i]'))
       });
       generationStarted = decision.generationStarted;
 
@@ -292,6 +295,7 @@ async function waitForResponse(options: {
 }
 
 
+let uncertainSubmission:{videoId:string;prompt:string}|null=null;
 let activeSkillTask: { taskId: string; cancelled: boolean; submitted: boolean } | null = null;
 
 function visible(el: HTMLElement): boolean {
@@ -379,6 +383,7 @@ function registerGeminiMessageListener() {
     return;
   }
 
+  if(uncertainSubmission?.videoId===message.videoId&&uncertainSubmission.prompt===message.prompt){sendResponse({success:false,error:'Önceki gönderimin sonucu belirsiz. Gemini sohbetini kontrol edin; yinelenen gönderim engellendi.'});return;}
   if (activeSkillTask) { sendResponse({ success: false, error: 'Gemini sekmesinde başka bir görev çalışıyor.' }); return; }
   activeSkillTask = { taskId: message.taskId, cancelled: false, submitted: false };
   // Asenkron otomasyon
@@ -440,6 +445,7 @@ function registerGeminiMessageListener() {
         const currentInput = findPromptInput();
         if (!currentInput || !selectedSkill(currentInput, skillName) || !samePrompt(draftText(currentInput), message.prompt)) throw new Error('Mesaj gönderilmeden önce değişti.');
         if (activeSkillTask) activeSkillTask.submitted = true;
+        uncertainSubmission={videoId:message.videoId,prompt:message.prompt};
         sendBtn.click();
         forgetDraft();
         // Confirm Gemini accepted the submission rather than silently waiting on an unchanged draft.
@@ -469,6 +475,7 @@ function registerGeminiMessageListener() {
       });
       
       if ('completed' in response && response.completed) {
+        uncertainSubmission=null;
         sendResponse({ success: true, completed: true, text: response.text, diagnostics: response.diagnostics });
       } else if ('timeout' in response && response.timeout) {
         sendResponse({ success: false, completed: false, partialText: response.partialText, error: 'Gemini yanıtı belirtilen sürede tamamlanmadı.', diagnostics: response.diagnostics });

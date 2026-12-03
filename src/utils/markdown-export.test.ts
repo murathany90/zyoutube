@@ -1,0 +1,8 @@
+import {describe,it,expect} from 'vitest';
+import {buildMarkdown,type ExportData} from './markdown-export';
+const data:ExportData={videoId:'test',title:'Güç sistemi',url:'https://www.youtube.com/watch?v=test',languageCode:'tr',sourceType:'manual',length:'detailed',outputLanguage:'tr-en',customInstructions:'Formülleri koru.',segments:[{id:'1',sequence:1,startTimeMs:0,endTimeMs:2000,durationMs:2000,text:'İlk satır',cleanText:'İlk satır',languageCode:'tr'},{id:'2',sequence:2,startTimeMs:3601000,endTimeMs:3602000,durationMs:1000,text:'SON P=VI',cleanText:'SON P=VI',languageCode:'tr'}]};
+describe('Markdown exports',()=>{
+ it('exports full time-stamped transcript without a summary',()=>{const md=buildMarkdown('transkript',data);expect(md).toContain('[1:00:01] SON P=VI');expect(md).toContain('Güç sistemi');});
+ it('exports standalone instructions and all source text',()=>{const md=buildMarkdown('ai_prompt',data);expect(md).toContain('Formülleri koru.');expect(md).toContain('SON P=VI');expect(md).not.toContain('@youtube-özet');});
+ it('exports both actual languages and all content',()=>{const summary={schemaVersion:1 as const,taskId:'t',videoId:'test',providerId:'gemini-gem' as const,model:'gemini-gem',outputLanguage:'tr-en' as const,summaryLength:'detailed' as const,createdAt:'2026-12-03',summary:{tr:'Türkçe sonuç',en:'English result'},sections:[],keyIdeas:[],actionItems:[],importantTerms:[],warnings:[],rawResponseStored:false};expect(buildMarkdown('ozet',{...data,summary})).toContain('English result');expect(buildMarkdown('tam_icerik',{...data,summary})).toContain('Türkçe sonuç');expect(buildMarkdown('tam_icerik',data)).toContain('SON P=VI');expect(()=>buildMarkdown('ozet',data)).toThrow();});
+});

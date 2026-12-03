@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
-import { draftText, selectedSkill, samePrompt, caretAtEnd, findComposerSendButton, insertPrompt } from './skill-composer';
+import { describe, it, expect, vi } from 'vitest';
+import { draftText, selectedSkill, samePrompt, caretAtEnd, findComposerSendButton, insertPrompt, prefixOffset, forgetDraft, canResumeDraft } from './skill-composer';
 
 const fixture = () => {
   const el = document.createElement('div');
@@ -62,6 +62,29 @@ describe('Gemini Skill composer', () => {
     button.setAttribute('aria-disabled', 'true');
     expect(findComposerSendButton(el)).toBeNull();
     wrapper.remove();
+  });
+  it('recovers from first-line-only insertion without duplicating text', async () => {
+    const el=fixture();forgetDraft();
+    const prompt='First line.\n'+ 'second line of transcript. '.repeat(120)+'LAST';
+    let calls=0;
+    Object.defineProperty(document,'execCommand',{configurable:true,value:vi.fn((_a:string,_b:boolean,t:string)=>{
+      calls++;const part=calls===1?t.split('\n')[0]:t;el.firstElementChild?.append(part);return true;
+    })});
+    try{
+      expect(await insertPrompt(el,prompt,'youtube-özet',()=>el,()=>false)).toBe(true);
+      expect(samePrompt(draftText(el),prompt)).toBe(true);
+      expect(calls).toBeGreaterThan(1);
+      expect(canResumeDraft(el,'youtube-özet',prompt)).toBe(true);
+    }finally{forgetDraft();delete (document as unknown as Record<string,unknown>).execCommand;el.remove();}
+  },10000);
+  it('does not take ownership of a user draft or accept changed content',async()=>{
+    const el=fixture();forgetDraft();el.firstElementChild?.append('First line.');
+    expect(await insertPrompt(el,'First line.\nrest','youtube-özet',()=>el,()=>false)).toBe(false);
+    expect(draftText(el)).toBe('First line.');
+    expect(prefixOffset('First line.','First line.\nrest')).toBe(11);
+    expect(prefixOffset('First line!','First line.\nrest')).toBe(-1);
+    const long='a'.repeat(300000)+'SON';expect(prefixOffset(long.slice(0,100000),long)).toBe(100000);
+    el.remove();
   });
   it('places the caret after, not inside, the immutable chip', () => {
     const el = fixture();

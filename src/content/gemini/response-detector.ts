@@ -13,6 +13,7 @@ export interface ResponseSnapshot {
   stablePollCount: number;
   notStreamingPollCount: number;
   generationAlreadyStarted?: boolean;
+  completionSignal?: boolean;
 }
 
 export interface ResponseDecision {
@@ -35,10 +36,10 @@ export function evaluateResponseSnapshot(snapshot: ResponseSnapshot): ResponseDe
     generationStarted,
     completed:
       generationStarted &&
-      normalizedText.length >= 50 &&
+      hasNewText && normalizedText.length >= 50 &&
       !snapshot.streamingActive &&
-      snapshot.stableForMs >= 12000 &&
-      snapshot.stablePollCount >= 4 &&
+      snapshot.stableForMs >= (snapshot.completionSignal ? 3000 : 12000) &&
+      snapshot.stablePollCount >= (snapshot.completionSignal ? 2 : 4) &&
       snapshot.notStreamingPollCount >= 3
   };
 }

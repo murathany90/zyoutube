@@ -33,7 +33,7 @@ export class SummaryCache {
     model: string
   ): Promise<string> {
     // Generate a simple hash from transcript segments to ensure it's the exact same transcript
-    const segmentText = JSON.stringify({ segments: request.transcript.segments.map(s => [s.startTimeMs, s.endTimeMs, s.cleanText || s.text]), language: request.transcript.languageCode, source: request.transcript.sourceType, options: request.options });
+    const segmentText = JSON.stringify({ segments: request.transcript.segments.map(s => [s.startTimeMs, s.endTimeMs, s.cleanText || s.text]), language: request.transcript.languageCode, source: request.transcript.sourceType, options: request.options, customInstructions: request.customInstructions || '' });
     const encoder = new TextEncoder();
     const data = encoder.encode(segmentText);
     const hashBuffer = await crypto.subtle.digest('SHA-256', data);

@@ -41,6 +41,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
 
   const completeSummary = useCallback((summaryResult: SummaryResult) => {
     setResult(summaryResult);
+    setSavedAvailable(true);
     setStatus('completed');
     setIsProcessing(false);
     setPersistenceWarning(null);
@@ -294,6 +295,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
       if (e.diagnostics) {
          msg += `\n[Tanılama: ${e.diagnostics.extractionSource}, Tracks: ${e.diagnostics.trackCount}]`;
       }
+      if(sourceVideoRef.current!==videoId)return;
       setError(msg);
       setIsProcessing(false);
       setStatus('failed');
@@ -341,7 +343,7 @@ export const SummaryTab = ({ videoId, title, url, activeSection = 'summary', cur
   const getExportData=async(kind:ExportKind):Promise<ExportData>=>{
     let snapshot=externalTranscript?.videoId===videoId&&externalTranscript.segments.length?externalTranscript:transcriptSnapshot.current;
     const saved=await HistoryService.getSummaryByVideoId(videoId);
-    let segments=snapshot?.segments||currentTranscriptRef.current||saved?.transcript||[];
+    let segments=snapshot?.segments?.length?snapshot.segments:currentTranscriptRef.current?.length?currentTranscriptRef.current:saved?.transcript||[];
     if(!segments.length&&kind!=='ozet'){
       const provider=new YouTubeTranscriptProvider();const tracks=await provider.getAvailableTracks(videoId);
       const track=tracks.find(t=>t.sourceType==='manual')||tracks[0];if(!track)throw new Error('Transkript bulunamadı.');

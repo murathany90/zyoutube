@@ -111,6 +111,7 @@ export class GemController {
       const prompt = GemPromptBuilder.buildPrompt(request.segments, promptOptions);
 
       if (controller.signal.aborted) throw new Error('AbortError');
+      if(prompt.length>1000000)return {success:false,fallbackUsed:true,status:'user_action_needed',fallbackMessage:'Prompt 1.000.000 karakter sınırını aşıyor. Tam AI analiz paketi MD olarak indirilebilir; içerik kırpılmadı.'};
 
       // 4. Panoya kopyala (ayara göre)
       if (gemSettings.copyToClipboard) {

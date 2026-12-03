@@ -240,37 +240,38 @@ export const HistoryPage = () => {
       mimeType = 'application/json';
     } else if (type === 'md') {
       mimeType = 'text/markdown';
-      contentStr = `# ${entry.title}\\n\\n`;
+      contentStr = `# ${entry.title}\n\n`;
+      if(!specificPart&&entry.savedSummary?.transcript?.length){contentStr=buildMarkdown('transkript',{videoId:entry.videoId,title:entry.title,url:entry.url,segments:entry.savedSummary.transcript,languageCode:entry.savedSummary.transcriptLanguageCode,sourceType:entry.savedSummary.transcriptSourceType,length:'standard',outputLanguage:'tr-en'})+'\n\n';}
       
       if (entry.hasSummary && entry.savedSummary?.summary && (!specificPart || specificPart === 'summary')) {
-        contentStr += `## Özet\\n`;
+        contentStr += `## Özet\n`;
         if (entry.savedSummary.summary.summary?.tr) {
-           contentStr += entry.savedSummary.summary.summary.tr + '\\n\\n';
+           contentStr += entry.savedSummary.summary.summary.tr + '\n\n';
         }
         if (entry.savedSummary.summary.summary?.en) {
-           contentStr += `*${entry.savedSummary.summary.summary.en}*\\n\\n`;
+           contentStr += `*${entry.savedSummary.summary.summary.en}*\n\n`;
         }
       }
       
       if (entry.hasSummary && entry.savedSummary?.summary?.keyIdeas && (!specificPart || specificPart === 'keyIdeas')) {
-         contentStr += `### Önemli Noktalar\\n`;
+         contentStr += `### Önemli Noktalar\n`;
          entry.savedSummary.summary.keyIdeas.forEach((k: any) => {
-           contentStr += `- **${k.title?.tr || k.title?.en}**: ${k.description?.tr || k.description?.en}\\n`;
+           contentStr += `- **${k.title?.tr || k.title?.en}**: ${k.description?.tr || k.description?.en}\n`;
          });
-         contentStr += '\\n';
+         contentStr += '\n';
       }
       
       if (!specificPart && entry.hasCorrectedTranscript && entry.correctedTranscript?.sentences) {
-        contentStr += `## Transkript (Düzeltilmiş)\\n\\n`;
+        contentStr += `## Transkript (Düzeltilmiş)\n\n`;
         entry.correctedTranscript.sentences.forEach((s: any) => {
-          contentStr += `- [${formatTime(s.startTimeMs || 0)}] **${s.correctedTurkish}**\\n  *${s.correctedEnglish}*\\n\\n`;
+          contentStr += `- [${formatTime(s.startTimeMs || 0)}] **${s.correctedTurkish}**\n  *${s.correctedEnglish}*\n\n`;
         });
       }
       
       if (!specificPart && entry.hasStudyWords && entry.studyWords) {
-        contentStr += `## Çalışılacak Kelimeler\\n\\n`;
+        contentStr += `## Çalışılacak Kelimeler\n\n`;
         entry.studyWords.forEach((w: any) => {
-           contentStr += `- **${w.displayWord}** (${w.meaningsTr.join(', ')})\\n`;
+           contentStr += `- **${w.displayWord}** (${w.meaningsTr.join(', ')})\n`;
         });
       }
     }
@@ -367,7 +368,7 @@ export const HistoryPage = () => {
                   <div style={{ display: 'flex', gap: '6px' }}>
                      <button className="zy-btn" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => {
                         let t = '';
-                        if (summaryLanguageMode === 'tr' || summaryLanguageMode === 'side-by-side') t += savedSummary.summary?.summary?.tr + '\\n';
+                        if (summaryLanguageMode === 'tr' || summaryLanguageMode === 'side-by-side') t += savedSummary.summary?.summary?.tr + '\n';
                         if (summaryLanguageMode === 'en' || summaryLanguageMode === 'side-by-side') t += savedSummary.summary?.summary?.en;
                         handleCopy(t);
                      }}>Kopyala</button>
@@ -395,8 +396,8 @@ export const HistoryPage = () => {
                        <button className="zy-btn" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={() => {
                           let t = '';
                           savedSummary.summary?.keyIdeas?.forEach(k => {
-                            if (summaryLanguageMode === 'tr' || summaryLanguageMode === 'side-by-side') t += `- ${k.title?.tr}: ${k.description?.tr}\\n`;
-                            else if (summaryLanguageMode === 'en') t += `- ${k.title?.en}: ${k.description?.en}\\n`;
+                            if (summaryLanguageMode === 'tr' || summaryLanguageMode === 'side-by-side') t += `- ${k.title?.tr}: ${k.description?.tr}\n`;
+                            else if (summaryLanguageMode === 'en') t += `- ${k.title?.en}: ${k.description?.en}\n`;
                           });
                           handleCopy(t);
                        }}>Kopyala</button>
