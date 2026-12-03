@@ -73,7 +73,7 @@ interface CaptionTrackMessage {
 
 const summaryTaskCoordinator = new SummaryTaskCoordinator();
 const localJobKey = (id:string) => 'local_job_'+id;
-const localWorkerUrl = chrome.runtime.getURL('local-ai.html');
+const localWorkerUrl = () => chrome.runtime.getURL('local-ai.html');
 interface LocalJob { request:SummaryRequest; sourceTab:number; workerTab?:number }
 async function finishLocal(state: SummaryTaskState, terminal: import('./summary-terminal-relay').SummaryTerminalMessage) {
   const key=summaryTaskStorageKey(state.taskId);
@@ -172,7 +172,7 @@ async function startOffscreenSummary(
 }
 
 export function setupMessageRouter() {
-  chrome.tabs.onRemoved.addListener(tabId=>{
+  chrome.tabs.onRemoved?.addListener(tabId=>{
     void (async()=>{
       const data=await chrome.storage.session.get(null);
       for(const [key,value] of Object.entries(data)){
@@ -234,7 +234,7 @@ export function setupMessageRouter() {
         message.type === 'LOCAL_SUMMARY_HEARTBEAT' || message.type === 'LOCAL_SUMMARY_COMPLETED' ||
         message.type === 'LOCAL_SUMMARY_FAILED') {
       void (async()=>{
-        if(sender.id!==chrome.runtime.id||!sender.url||sender.url.split('?')[0]!==localWorkerUrl||sender.tab?.id===undefined) return {success:false};
+        if(sender.id!==chrome.runtime.id||!sender.url||sender.url.split('?')[0]!==localWorkerUrl()||sender.tab?.id===undefined) return {success:false};
         const key=localJobKey(message.taskId), stateKey=summaryTaskStorageKey(message.taskId);
         const data=await chrome.storage.session.get([key,stateKey]);
         const job=data[key] as LocalJob|undefined, state=data[stateKey] as SummaryTaskState|undefined;
@@ -304,7 +304,7 @@ export function setupMessageRouter() {
           const key=localJobKey(request.taskId);
           await chrome.storage.session.set({[key]:{request,sourceTab:tabId} satisfies LocalJob});
           try {
-            const worker=await chrome.tabs.create({url:localWorkerUrl+'?task='+encodeURIComponent(request.taskId),active:true});
+            const worker=await chrome.tabs.create({url:localWorkerUrl()+'?task='+encodeURIComponent(request.taskId),active:true});
             if(worker.id===undefined) throw new Error('Yerel çalışma sekmesi oluşturulamadı.');
             await chrome.storage.session.set({[key]:{request,sourceTab:tabId,workerTab:worker.id} satisfies LocalJob});
             sendResponse({success:true,taskId:request.taskId,accepted:true});
