@@ -50,6 +50,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         history: 'history.html',
+        'local-ai': 'local-ai.html',
         'api-worker': 'src/offscreen/api-worker.html'
       }
     }
